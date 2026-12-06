@@ -3,8 +3,8 @@ import { CheckCircle2, FileText, Save, Send } from 'lucide-react';
 import { DateTime } from 'luxon';
 import type { Group, Lesson, ParentReport, ParentReportStatus, ReportQuestionKey, ReportRating, SchoolUser, Student, UserProfile } from '../types';
 import {
-  calculateReportStats, generateParentReportText, parentReportId, reportQuestions, reportRatingLabels,
-  reportStudentsForGroup, reportingPeriods, type ReportStudent,
+  calculateReportStats, generateParentReportText, parentReportId, reportRatingLabels, reportTemplateForGroup,
+  reportStudentsForGroup, reportingPeriods,
 } from '../domain/parentReports';
 
 const statusLabels: Record<ParentReportStatus, string> = { draft: 'Черновик', ready: 'Готов к проверке', published: 'Опубликован' };
@@ -39,6 +39,8 @@ export function ParentReportsPage({ profile, currentUserId, groups, lessons, stu
   const [notice, setNotice] = useState('');
   const period = periods.find(item => item.id === periodId) ?? periods[0];
   const group = visibleGroups.find(item => item.id === groupId) ?? visibleGroups[0];
+  const reportTemplate = useMemo(() => reportTemplateForGroup(group, lessons, period.id), [group, lessons, period.id]);
+  const questions = reportTemplate.questions;
   const reportStudents = useMemo(() => group ? reportStudentsForGroup(lessons, group.id, students) : [], [lessons, group, students]);
 
   useEffect(() => {
@@ -55,17 +57,17 @@ export function ParentReportsPage({ profile, currentUserId, groups, lessons, stu
       const canonicalStudent = students.find(item => item.active !== false && item.groupIds.includes(group.id) && normalizeName(item.fullName) === normalizeName(student.fullName))
         ?? students.find(item => item.active !== false && normalizeName(item.fullName) === normalizeName(student.fullName));
       const stats = calculateReportStats(lessons, group.id, student, period);
-      const base: ParentReport = existing ? { ...existing, ...(existing.canonicalStudentId || !canonicalStudent ? {} : { canonicalStudentId: canonicalStudent.id }), stats } : {
+      const base: ParentReport = existing ? { ...existing, templateId: reportTemplate.id, ...(existing.canonicalStudentId || !canonicalStudent ? {} : { canonicalStudentId: canonicalStudent.id }), stats } : {
         id, schoolId: profile.schoolId, periodId: period.id, periodLabel: period.label, periodStart: period.start, periodEnd: period.end,
         groupId: group.id, groupName: group.name, studentId: student.id, ...(canonicalStudent ? { canonicalStudentId: canonicalStudent.id } : {}), studentName: student.fullName, teacherId: group.teacherId ?? '',
-        answers: {}, teacherComment: '', controlNotes: '', recommendation: '', stats, generatedText: '', status: 'draft',
+        templateId: reportTemplate.id, answers: {}, teacherComment: '', controlNotes: '', recommendation: '', stats, generatedText: '', status: 'draft',
       };
       next[id] = { ...base, generatedText: generateParentReportText(base) };
     });
     setDrafts(next);
     setDirtyIds(new Set());
     setSelectedStudentId(current => reportStudents.some(student => student.id === current) ? current : reportStudents[0]?.id ?? '');
-  }, [group?.id, group?.name, group?.teacherId, period.id, reports, lessons, students, profile.schoolId]);
+  }, [group?.id, group?.name, group?.teacherId, period.id, reportTemplate.id, reports, lessons, students, profile.schoolId]);
 
   const draftList = reportStudents.map(student => drafts[parentReportId(profile.schoolId, period.id, group?.id ?? '', student.id)]).filter((value): value is ParentReport => Boolean(value));
   const selected = draftList.find(report => report.studentId === selectedStudentId) ?? draftList[0];
@@ -134,7 +136,7 @@ export function ParentReportsPage({ profile, currentUserId, groups, lessons, stu
     finally { setBusy(false); }
   }
 
-  const selectedComplete = selected ? reportQuestions.every(question => Boolean(selected.answers[question.key])) : false;
+  const selectedComplete = selected ? questions.every(question => Boolean(selected.answers[question.key])) : false;
   const selectedEditable = selected ? !readOnly && (canManage || selected.status !== 'published') : false;
   const selectedControlValid = selected
     ? (selected.controlEarned == null && selected.controlMax == null)
@@ -153,12 +155,12 @@ export function ParentReportsPage({ profile, currentUserId, groups, lessons, stu
       <section className="reports-assessment-section">
         <header className="reports-assessment-heading">
           <div><span>ШАГ 1</span><h2>Оцените всех детей группы</h2></div>
-          <p>В каждой строке находится ребёнок, а в каждой колонке — один вопрос. Выберите оценку во всех шести колонках.</p>
+          <p><strong>{reportTemplate.label}.</strong> В каждой строке находится ребёнок, а в каждой колонке — один учебный раздел. Для тем до даты поступления выберите «Не изучал(а)».</p>
         </header>
         <ol className="reports-question-guide">
-          {reportQuestions.map((question, index) => <li key={question.key}><b>{index + 1}</b><span>{question.label}</span></li>)}
+          {questions.map((question, index) => <li key={question.key}><b>{index + 1}</b><span>{question.label}</span></li>)}
         </ol>
-        <div className="reports-matrix-wrap"><table className="reports-matrix"><thead><tr><th>Ученик</th>{reportQuestions.map((question, index) => <th title={question.label} key={question.key}><span>{index + 1}.</span> {question.shortLabel}</th>)}<th>Статус</th></tr></thead><tbody>{draftList.map(report => <tr className={selected?.id === report.id ? 'selected' : ''} key={report.id} onClick={() => setSelectedStudentId(report.studentId)}><th>{report.studentName}<small>{report.stats.attended}/{report.stats.scheduled} посещений · Д/з {report.stats.homeworkDone}/{report.stats.homeworkAssigned}</small></th>{reportQuestions.map(question => <td key={question.key}><select aria-label={`${question.label}: ${report.studentName}`} value={report.answers[question.key] ?? ''} onClick={event => event.stopPropagation()} onChange={event => updateAnswer(report.id, question.key, event.target.value as ReportRating | '')} disabled={readOnly || (!canManage && report.status === 'published')}><option value="">Не выбрано</option>{Object.entries(reportRatingLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></td>)}<td><span className={`report-status ${report.status}`}>{statusLabels[report.status]}</span></td></tr>)}</tbody></table></div>
+        <div className="reports-matrix-wrap"><table className="reports-matrix"><thead><tr><th>Ученик</th>{questions.map((question, index) => <th title={question.label} key={question.key}><span>{index + 1}.</span> {question.shortLabel}</th>)}<th>Статус</th></tr></thead><tbody>{draftList.map(report => <tr className={selected?.id === report.id ? 'selected' : ''} key={report.id} onClick={() => setSelectedStudentId(report.studentId)}><th>{report.studentName}<small>{report.stats.attended}/{report.stats.scheduled} посещений · Д/з {report.stats.homeworkDone}/{report.stats.homeworkAssigned}</small></th>{questions.map(question => <td key={question.key}><select aria-label={`${question.label}: ${report.studentName}`} value={report.answers[question.key] ?? ''} onClick={event => event.stopPropagation()} onChange={event => updateAnswer(report.id, question.key, event.target.value as ReportRating | '')} disabled={readOnly || (!canManage && report.status === 'published')}><option value="">Не выбрано</option>{Object.entries(reportRatingLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></td>)}<td><span className={`report-status ${report.status}`}>{statusLabels[report.status]}</span></td></tr>)}</tbody></table></div>
       </section>
       {!readOnly && <div className="reports-save-row"><span>{dirtyIds.size ? `Несохранённых изменений: ${dirtyIds.size}` : 'Все изменения сохранены'}</span><button className="primary-button" onClick={() => saveReports()} disabled={busy || !dirtyIds.size}><Save size={16} />{busy ? 'Сохраняем…' : 'Сохранить группу'}</button></div>}
 

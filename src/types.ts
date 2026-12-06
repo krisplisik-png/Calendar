@@ -97,8 +97,11 @@ export interface ParentAccess {
   updatedAt: Timestamp;
 }
 
-export type ReportRating = 'excellent' | 'good' | 'developing' | 'attention';
-export type ReportQuestionKey = 'participation' | 'material' | 'speaking' | 'readingWriting' | 'independence' | 'progress';
+export type ReportRating = 'excellent' | 'good' | 'developing' | 'attention' | 'notStudied';
+export type ReportQuestionKey =
+  | 'participation' | 'material' | 'speaking' | 'readingWriting' | 'independence' | 'progress'
+  | 'ff1Unit1' | 'ff1Unit2' | 'ff1Unit3' | 'ff1Unit4' | 'ff1Unit5' | 'ff1Unit6';
+export type ReportTemplateId = 'general' | 'ff1-semester1';
 export type ParentReportStatus = 'draft' | 'ready' | 'published';
 
 export interface ParentReportStats {
@@ -122,6 +125,7 @@ export interface ParentReport {
   canonicalStudentId?: string;
   studentName: string;
   teacherId: string;
+  templateId?: ReportTemplateId;
   answers: Partial<Record<ReportQuestionKey, ReportRating>>;
   teacherComment: string;
   controlEarned?: number | null;

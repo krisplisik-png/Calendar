@@ -1,5 +1,5 @@
 import { DateTime } from 'luxon';
-import type { Lesson, ParentReportStats, ReportQuestionKey, ReportRating, Student } from '../types';
+import type { Group, Lesson, ParentReportStats, ReportQuestionKey, ReportRating, ReportTemplateId, Student } from '../types';
 import { expandLessonOccurrences } from './recurrence';
 
 export interface ReportingPeriod {
@@ -16,7 +16,19 @@ export interface ReportStudent {
   joinedAt?: string;
 }
 
-export const reportQuestions: Array<{ key: ReportQuestionKey; label: string; shortLabel: string }> = [
+export interface ReportQuestion {
+  key: ReportQuestionKey;
+  label: string;
+  shortLabel: string;
+}
+
+export interface ReportTemplate {
+  id: ReportTemplateId;
+  label: string;
+  questions: ReportQuestion[];
+}
+
+export const reportQuestions: ReportQuestion[] = [
   { key: 'participation', label: 'Активность и заинтересованность', shortLabel: 'Активность' },
   { key: 'material', label: 'Усвоение пройденного материала', shortLabel: 'Материал' },
   { key: 'speaking', label: 'Разговорные навыки', shortLabel: 'Речь' },
@@ -25,12 +37,65 @@ export const reportQuestions: Array<{ key: ReportQuestionKey; label: string; sho
   { key: 'progress', label: 'Общий прогресс за период', shortLabel: 'Прогресс' },
 ];
 
+export const ff1SemesterOneQuestions: ReportQuestion[] = [
+  {
+    key: 'ff1Unit1',
+    shortLabel: 'Знакомство и школа',
+    label: 'Введение и Unit 1: приветствие и знакомство; счёт 1–10, дни недели и цвета; What’s this? It’s a…; школьные принадлежности; звуки a–d.',
+  },
+  {
+    key: 'ff1Unit2',
+    shortLabel: 'Игрушки',
+    label: 'Unit 2 «Игрушки»: my/your; вопросы Is this…? и ответы Yes, it is / No, it isn’t; лексика по теме; звуки e–h.',
+  },
+  {
+    key: 'ff1Unit3',
+    shortLabel: 'Моё тело',
+    label: 'Unit 3 «Моё тело»: he/she; this/these; единственное и множественное число; части тела; звуки i–l.',
+  },
+  {
+    key: 'ff1Unit4',
+    shortLabel: 'Профессии',
+    label: 'Unit 4 «Профессии»: формы глагола to be; единственное и множественное число существительных; названия профессий; звуки m–p.',
+  },
+  {
+    key: 'ff1Unit5',
+    shortLabel: 'Спорт',
+    label: 'Unit 5 «Спорт»: предлоги in, on, under; лексика по теме «Спорт»; звуки q–u.',
+  },
+  {
+    key: 'ff1Unit6',
+    shortLabel: 'Моя семья',
+    label: 'Unit 6 «Моя семья»: притяжательный падеж; названия членов семьи; звуки v–z.',
+  },
+];
+
+const generalTemplate: ReportTemplate = { id: 'general', label: 'Общая оценка прогресса', questions: reportQuestions };
+const ff1SemesterOneTemplate: ReportTemplate = { id: 'ff1-semester1', label: 'Family and Friends 1 · первое полугодие · Units 1–6', questions: ff1SemesterOneQuestions };
+
 export const reportRatingLabels: Record<ReportRating, string> = {
   excellent: 'Отлично',
   good: 'Хорошо',
   developing: 'Есть прогресс',
   attention: 'Требует внимания',
+  notStudied: 'Не изучал(а)',
 };
+
+const normalizeCourseMarker = (value: string) => value.toLocaleLowerCase('ru').replaceAll('ё', 'е').replace(/[.,;–—-]+/g, ' ').replace(/\s+/g, ' ').trim();
+
+export function reportTemplateForGroup(group: Group | undefined, lessons: Lesson[], periodId: string): ReportTemplate {
+  if (!group || !periodId.endsWith('-midyear')) return generalTemplate;
+  const groupLessons = lessons.filter(lesson => lesson.groupId === group.id);
+  const marker = normalizeCourseMarker([group.name, group.course, group.level, ...groupLessons.flatMap(lesson => [lesson.course, lesson.unit])].filter(Boolean).join(' '));
+  const ff1Course = marker.includes('ff1') || marker.includes('family and friends 1') || marker.includes('family & friends 1');
+  const ff1Schedules = ['пн чт 10:30', 'пн чт 11:00', 'ср пт 10:40'];
+  const selectedSchedule = ff1Schedules.some(schedule => marker.includes(schedule));
+  return ff1Course || selectedSchedule ? ff1SemesterOneTemplate : generalTemplate;
+}
+
+export function reportQuestionsForTemplate(templateId?: ReportTemplateId): ReportQuestion[] {
+  return templateId === 'ff1-semester1' ? ff1SemesterOneQuestions : reportQuestions;
+}
 
 const normalizeName = (value: string) => value.trim().replace(/\s+/g, ' ').toLocaleLowerCase('ru').replaceAll('ё', 'е');
 
@@ -101,7 +166,7 @@ export function calculateReportStats(lessons: Lesson[], groupId: string, student
   return stats;
 }
 
-const phrases: Record<ReportQuestionKey, Record<ReportRating, string>> = {
+const phrases: Record<ReportQuestionKey, Partial<Record<ReportRating, string>>> = {
   participation: {
     excellent: 'На занятиях проявляет высокую активность и заинтересованность.',
     good: 'На занятиях работает стабильно и включается в задания.',
@@ -138,10 +203,47 @@ const phrases: Record<ReportQuestionKey, Record<ReportRating, string>> = {
     developing: 'За отчётный период есть заметные положительные изменения.',
     attention: 'Для более заметного прогресса важны регулярное повторение и практика.',
   },
+  ff1Unit1: {
+    excellent: 'Уверенно использует фразы приветствия и знакомства, считает до 10, называет дни недели, цвета и школьные принадлежности. Правильно строит ответы What’s this? — It’s a… и хорошо различает начальные звуки a–d.',
+    good: 'Хорошо справляется с приветствием и знакомством, знает счёт, основные цвета и школьные принадлежности. Конструкция What’s this? — It’s a… и звуки a–d в основном усвоены.',
+    developing: 'Узнаёт основную лексику по знакомству и школьным принадлежностям, постепенно осваивает счёт, цвета и конструкцию What’s this? — It’s a…. Иногда требуется подсказка при воспроизведении слов и звуков a–d.',
+    attention: 'Стоит повторить фразы знакомства, счёт 1–10, дни недели, цвета и школьные принадлежности. Дополнительного закрепления требуют конструкция What’s this? — It’s a… и звуки a–d.',
+  },
+  ff1Unit2: {
+    excellent: 'Уверенно называет игрушки, правильно использует my/your и самостоятельно отвечает на вопросы Is this…? — Yes, it is / No, it isn’t. Хорошо различает звуки e–h.',
+    good: 'Хорошо знает лексику по теме «Игрушки», в основном правильно использует my/your и конструкцию Is this…?. Звуки e–h усвоены.',
+    developing: 'Постепенно осваивает названия игрушек и конструкции с my/your и Is this…?. В ответах и звуках e–h иногда нужна подсказка.',
+    attention: 'Рекомендуется повторить названия игрушек, различие my/your и полные ответы на вопросы Is this…?. Также стоит закрепить звуки e–h.',
+  },
+  ff1Unit3: {
+    excellent: 'Уверенно называет части тела, различает he/she и правильно использует this/these, а также формы единственного и множественного числа. Хорошо узнаёт звуки i–l.',
+    good: 'Хорошо знает части тела и в большинстве заданий правильно использует he/she и this/these. Единственное и множественное число и звуки i–l в основном усвоены.',
+    developing: 'Лексика по теме «Моё тело» постепенно закрепляется. При выборе he/she, this/these и форм множественного числа иногда требуется подсказка; продолжается работа со звуками i–l.',
+    attention: 'Нужно повторить части тела, различие he/she и this/these, а также образование множественного числа. Дополнительной практики требуют звуки i–l.',
+  },
+  ff1Unit4: {
+    excellent: 'Уверенно называет профессии, правильно использует изученные формы глагола to be и различает единственное и множественное число существительных. Хорошо узнаёт звуки m–p.',
+    good: 'Хорошо знает названия профессий и в основном правильно использует формы глагола to be. Формы числа существительных и звуки m–p усвоены достаточно уверенно.',
+    developing: 'Постепенно осваивает лексику по теме «Профессии» и формы глагола to be. При выборе единственного или множественного числа и в работе со звуками m–p иногда нужна помощь.',
+    attention: 'Стоит повторить названия профессий, формы глагола to be и образование множественного числа существительных. Также необходимо закрепить звуки m–p.',
+  },
+  ff1Unit5: {
+    excellent: 'Уверенно использует лексику по теме «Спорт» и правильно определяет положение предметов с помощью in, on, under. Хорошо различает звуки q–u.',
+    good: 'Хорошо знает спортивную лексику и в большинстве заданий правильно использует предлоги in, on, under. Звуки q–u в основном усвоены.',
+    developing: 'Лексика по теме «Спорт» постепенно закрепляется. При выборе in, on или under и в работе со звуками q–u иногда требуется подсказка.',
+    attention: 'Рекомендуется повторить спортивную лексику, предлоги in, on, under и звуки q–u.',
+  },
+  ff1Unit6: {
+    excellent: 'Уверенно называет членов семьи и правильно использует притяжательный падеж в изученных конструкциях. Хорошо узнаёт и произносит звуки v–z.',
+    good: 'Хорошо знает лексику по теме «Моя семья» и в основном правильно использует притяжательный падеж. Звуки v–z усвоены.',
+    developing: 'Постепенно осваивает названия членов семьи и притяжательный падеж. В построении фраз и произношении звуков v–z иногда требуется подсказка.',
+    attention: 'Стоит повторить названия членов семьи, конструкции с притяжательным падежом и звуки v–z.',
+  },
 };
 
 export function generateParentReportText(input: {
   studentName: string;
+  templateId?: ReportTemplateId;
   stats: ParentReportStats;
   answers: Partial<Record<ReportQuestionKey, ReportRating>>;
   teacherComment?: string;
@@ -158,11 +260,16 @@ export function generateParentReportText(input: {
     ? `Выполнено ${input.stats.homeworkDone} из ${input.stats.homeworkAssigned} заданных домашних работ.`
     : 'Домашние работы, подлежащие проверке, за этот период не зафиксированы.';
   sections.push(`${input.studentName}: ${countedFrom}За отчётный период посещено ${input.stats.attended} из ${input.stats.scheduled} занятий. ${homeworkSentence}`);
-  const assessment = reportQuestions.flatMap(question => {
+  const questions = reportQuestionsForTemplate(input.templateId);
+  const assessment = questions.flatMap(question => {
     const rating = input.answers[question.key];
-    return rating ? [phrases[question.key][rating]] : [];
+    const phrase = rating ? phrases[question.key][rating] : undefined;
+    return phrase ? [phrase] : [];
   }).join(' ');
   if (assessment) sections.push(assessment);
+  if (questions.some(question => input.answers[question.key] === 'notStudied')) {
+    sections.push('Темы, которые проходили до присоединения ребёнка к группе или ещё не были изучены, не включались в оценивание.');
+  }
   if (input.teacherComment?.trim()) sections.push(input.teacherComment.trim());
   if (typeof input.controlEarned === 'number' && typeof input.controlMax === 'number' && input.controlMax > 0) {
     const notes = input.controlNotes?.trim().replace(/[.!?]+$/, '');

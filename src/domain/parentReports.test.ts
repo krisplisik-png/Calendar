@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Lesson, Student } from '../types';
-import { calculateReportStats, generateParentReportText, reportStudentsForGroup, type ReportingPeriod } from './parentReports';
+import type { Group, Lesson, Student } from '../types';
+import { calculateReportStats, generateParentReportText, reportStudentsForGroup, reportTemplateForGroup, type ReportingPeriod } from './parentReports';
 
 const stamp = {} as never;
 const period: ReportingPeriod = { id: '2026-2027-midyear', label: 'Первое полугодие', shortLabel: 'Перед Новым годом', start: '2026-09-01', end: '2026-12-31' };
@@ -56,5 +56,25 @@ describe('parent reports', () => {
     expect(text).toContain('с 7 сентября 2026');
     expect(text).toContain('8 из 10 баллов');
     expect(text).toContain('Present Simple');
+  });
+
+  it('uses the FF1 semester template for the selected schedule groups', () => {
+    const group: Group = {
+      id: 'ff1', schoolId: 'peakway', name: 'Пн Чт 10:30', color: '#fff', studentIds: [], createdAt: stamp, updatedAt: stamp,
+    };
+    expect(reportTemplateForGroup(group, [], period.id).id).toBe('ff1-semester1');
+    expect(reportTemplateForGroup(group, [], '2026-2027-final').id).toBe('general');
+  });
+
+  it('builds a detailed FF1 report and safely skips topics not studied', () => {
+    const text = generateParentReportText({
+      studentName: 'Иванов Иван', templateId: 'ff1-semester1',
+      stats: { scheduled: 8, attended: 7, homeworkAssigned: 6, homeworkDone: 5, countedFrom: '2026-11-02' },
+      answers: { ff1Unit1: 'excellent', ff1Unit2: 'good', ff1Unit3: 'notStudied', ff1Unit4: 'developing', ff1Unit5: 'attention', ff1Unit6: 'good' },
+    });
+    expect(text).toContain('What’s this?');
+    expect(text).toContain('my/your');
+    expect(text).toContain('Профессии');
+    expect(text).toContain('не включались в оценивание');
   });
 });
