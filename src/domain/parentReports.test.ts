@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Lesson } from '../types';
-import { calculateReportStats, generateParentReportText, type ReportingPeriod } from './parentReports';
+import type { Lesson, Student } from '../types';
+import { calculateReportStats, generateParentReportText, reportStudentsForGroup, type ReportingPeriod } from './parentReports';
 
 const stamp = {} as never;
 const period: ReportingPeriod = { id: '2026-2027-midyear', label: 'Первое полугодие', shortLabel: 'Перед Новым годом', start: '2026-09-01', end: '2026-12-31' };
@@ -16,15 +16,44 @@ describe('parent reports', () => {
         '2026-09-21': { student: { attended: true, homeworkAssigned: true, homeworkDone: false } },
       }, createdAt: stamp, updatedAt: stamp,
     };
-    expect(calculateReportStats([lesson], 'group', { id: 'student', fullName: 'Иванов Иван' }, period, '2026-12-31')).toEqual({ scheduled: 3, attended: 2, homeworkAssigned: 2, homeworkDone: 1 });
+    expect(calculateReportStats([lesson], 'group', { id: 'student', fullName: 'Иванов Иван' }, period, '2026-12-31')).toEqual({ scheduled: 3, attended: 2, homeworkAssigned: 2, homeworkDone: 1, countedFrom: '2026-09-07' });
+  });
+
+  it('does not count lessons before the child joined the group', () => {
+    const lesson: Lesson = {
+      id: 'lesson', schoolId: 'peakway', groupId: 'group', date: '2026-09-07', startTime: '10:00', endTime: '11:00',
+      recurrenceWeekdays: [1], recurrenceUntil: '2026-09-28', studentRoster: [{ id: 'student', fullName: 'Иванов Иван', joinedAt: '2026-09-14' }],
+      studentStatusByDate: {
+        '2026-09-14': { student: { attended: true, homeworkAssigned: true, homeworkDone: true } },
+        '2026-09-21': { student: { attended: false, homeworkAssigned: false, homeworkDone: false } },
+        '2026-09-28': { student: { attended: true, homeworkAssigned: true, homeworkDone: false } },
+      }, createdAt: stamp, updatedAt: stamp,
+    };
+    expect(calculateReportStats([lesson], 'group', { id: 'student', fullName: 'Иванов Иван', joinedAt: '2026-09-14' }, period, '2026-12-31'))
+      .toEqual({ scheduled: 3, attended: 2, homeworkAssigned: 2, homeworkDone: 1, countedFrom: '2026-09-14' });
+  });
+
+  it('restores a legacy group join date from the first saved mark', () => {
+    const lesson: Lesson = {
+      id: 'lesson', schoolId: 'peakway', groupId: 'group', date: '2026-09-07', startTime: '10:00', endTime: '11:00',
+      recurrenceWeekdays: [1], recurrenceUntil: '2026-11-30', studentRoster: [{ id: 'student', fullName: 'Иванов Иван' }],
+      studentStatusByDate: { '2026-11-02': { student: { attended: true, homeworkAssigned: false, homeworkDone: false } } },
+      createdAt: stamp, updatedAt: stamp,
+    };
+    const canonical: Student = {
+      id: 'student', schoolId: 'peakway', fullName: 'Иванов Иван', groupIds: ['other-group', 'group'], active: true,
+      createdAt: { toDate: () => new Date('2026-09-01T00:00:00Z') } as Student['createdAt'], updatedAt: stamp,
+    };
+    expect(reportStudentsForGroup([lesson], 'group', [canonical])[0].joinedAt).toBe('2026-11-02');
   });
 
   it('builds a report with control score and difficulties', () => {
     const text = generateParentReportText({
-      studentName: 'Иванов Иван', stats: { scheduled: 10, attended: 8, homeworkAssigned: 7, homeworkDone: 6 },
+      studentName: 'Иванов Иван', stats: { scheduled: 10, attended: 8, homeworkAssigned: 7, homeworkDone: 6, countedFrom: '2026-09-07' },
       answers: { material: 'good' }, controlEarned: 8, controlMax: 10, controlNotes: 'грамматические ошибки в Present Simple',
     });
     expect(text).toContain('посещено 8 из 10');
+    expect(text).toContain('с 7 сентября 2026');
     expect(text).toContain('8 из 10 баллов');
     expect(text).toContain('Present Simple');
   });

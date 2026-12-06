@@ -9,6 +9,7 @@ import { pairStudentNames } from '../domain/groupStudents';
 export interface StudentStatusInput {
   id: string;
   fullName: string;
+  joinedAt?: string;
   attended: boolean;
   homeworkDone: boolean;
   homeworkAssigned: boolean;
@@ -64,7 +65,7 @@ export function LessonDialog({ groups, allLessons = [], lesson, occurrenceDate, 
     setCurrentHomework(dateHomework);
     const savedStatusEntries = Object.values(statuses);
     const savedCommentEntries = Object.entries(comments).filter(([key]) => !['__general', HOMEWORK_DATE_KEY].includes(key)).map(([, comment]) => comment);
-    const initialRoster = lesson?.studentRoster?.length
+    const initialRoster: NonNullable<Lesson['studentRoster']> = lesson?.studentRoster?.length
       ? lesson.studentRoster
       : initialKind === 'pair' && existingGroup
         ? pairStudentNames(existingGroup).map((fullName, index) => ({ id: `pair_${existingGroup.id}_${index}`, fullName }))
@@ -77,6 +78,7 @@ export function LessonDialog({ groups, allLessons = [], lesson, occurrenceDate, 
       return {
         id: student.id,
         fullName: student.fullName,
+        joinedAt: student.joinedAt,
         attended: savedStatus?.attended ?? false,
         homeworkDone: savedStatus?.homeworkDone ?? false,
         homeworkAssigned: homeworkCanBeGraded(dateHomework, savedStatus),
@@ -93,6 +95,7 @@ export function LessonDialog({ groups, allLessons = [], lesson, occurrenceDate, 
           return [{
             id: stableId,
             fullName: existingGroup.name,
+            joinedAt: previousStudent?.joinedAt ?? lesson?.date,
             attended: savedStatus?.attended ?? false,
             homeworkDone: savedStatus?.homeworkDone ?? false,
             homeworkAssigned: homeworkCanBeGraded(dateHomework, savedStatus),
@@ -137,14 +140,14 @@ export function LessonDialog({ groups, allLessons = [], lesson, occurrenceDate, 
       ...current,
       groupId,
       students: selectedKind === 'individual' && participant
-        ? [{ id: `individual_${participant.id}`, fullName: participant.name, attended: false, homeworkDone: false, homeworkAssigned: false, parentComment: '' }]
+        ? [{ id: `individual_${participant.id}`, fullName: participant.name, joinedAt: current.date, attended: false, homeworkDone: false, homeworkAssigned: false, parentComment: '' }]
         : selectedKind === 'pair' && participant
-          ? pairStudentNames(participant).map((fullName, index) => ({ id: `pair_${participant.id}_${index}`, fullName, attended: false, homeworkDone: false, homeworkAssigned: false, parentComment: '' }))
+          ? pairStudentNames(participant).map((fullName, index) => ({ id: `pair_${participant.id}_${index}`, fullName, joinedAt: current.date, attended: false, homeworkDone: false, homeworkAssigned: false, parentComment: '' }))
           : selectedKind === 'group' ? current.students : [],
     }));
   }
   function addStudent() {
-    setValue(current => selectedKind === 'pair' && current.students.length >= 2 ? current : ({ ...current, students: [...current.students, { id: crypto.randomUUID(), fullName: '', attended: false, homeworkDone: false, homeworkAssigned: false, parentComment: '' }] }));
+    setValue(current => selectedKind === 'pair' && current.students.length >= 2 ? current : ({ ...current, students: [...current.students, { id: crypto.randomUUID(), fullName: '', joinedAt: occurrenceDate ?? current.date, attended: false, homeworkDone: false, homeworkAssigned: false, parentComment: '' }] }));
   }
   function updateStudent(id: string, patch: Partial<StudentStatusInput>) {
     setValue(current => ({ ...current, students: current.students.map(student => student.id === id ? { ...student, ...patch } : student) }));

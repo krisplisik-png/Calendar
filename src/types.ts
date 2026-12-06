@@ -67,6 +67,7 @@ export interface Payment {
 export interface StudentRosterItem {
   id: string;
   fullName: string;
+  joinedAt?: string;
 }
 
 export interface StudentLessonStatus {
@@ -80,6 +81,7 @@ export interface Student {
   schoolId: string;
   fullName: string;
   groupIds: string[];
+  groupJoinedAt?: Record<string, string>;
   active: boolean;
   createdAt: Timestamp;
   updatedAt: Timestamp;
@@ -104,6 +106,7 @@ export interface ParentReportStats {
   attended: number;
   homeworkAssigned: number;
   homeworkDone: number;
+  countedFrom?: string;
 }
 
 export interface ParentReport {

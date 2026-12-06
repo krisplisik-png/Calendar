@@ -300,8 +300,12 @@ export function subscribeToStudents(schoolId: string, next: (items: Student[]) =
   return onSnapshot(studentsQuery, snapshot => next(snapshot.docs.map(item => mapDocument<Student>(item.data(), item.id)).sort((a, b) => a.fullName.localeCompare(b.fullName, 'ru'))), error);
 }
 
-export async function createStudent(schoolId: string, fullName: string, groupIds: string[]) {
-  const reference = await addDoc(collection(db, 'students'), { schoolId, fullName: fullName.trim(), groupIds, active: true, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+export async function createStudent(schoolId: string, fullName: string, groupIds: string[], joinedAt?: string) {
+  const reference = await addDoc(collection(db, 'students'), {
+    schoolId, fullName: fullName.trim(), groupIds, active: true,
+    ...(joinedAt ? { groupJoinedAt: Object.fromEntries(groupIds.map(groupId => [groupId, joinedAt])) } : {}),
+    createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+  });
   await Promise.all(groupIds.map(async groupId => {
     const group = await getDoc(doc(db, 'groups', groupId));
     if (group.exists()) await updateGroup(groupId, { studentIds: Array.from(new Set([...(group.data().studentIds ?? []), reference.id])) });
@@ -309,16 +313,20 @@ export async function createStudent(schoolId: string, fullName: string, groupIds
   return reference;
 }
 
-export async function attachStudentToGroups(student: Student, groupIds: string[]) {
+export async function attachStudentToGroups(student: Student, groupIds: string[], joinedAt?: string) {
   const mergedGroupIds = Array.from(new Set([...student.groupIds, ...groupIds]));
-  await updateDoc(doc(db, 'students', student.id), { groupIds: mergedGroupIds, active: true, updatedAt: serverTimestamp() });
+  const groupJoinedAt = { ...(student.groupJoinedAt ?? {}) };
+  if (joinedAt) groupIds.forEach(groupId => {
+    if (!student.groupIds.includes(groupId) || !groupJoinedAt[groupId]) groupJoinedAt[groupId] = joinedAt;
+  });
+  await updateDoc(doc(db, 'students', student.id), { groupIds: mergedGroupIds, ...(joinedAt ? { groupJoinedAt } : {}), active: true, updatedAt: serverTimestamp() });
   await Promise.all(groupIds.map(async groupId => {
     const group = await getDoc(doc(db, 'groups', groupId));
     if (group.exists()) await updateGroup(groupId, { studentIds: Array.from(new Set([...(group.data().studentIds ?? []), student.id])) });
   }));
 }
 
-export async function replaceGroupStudentMembership(groupId: string, students: Student[], memberStudentIds: string[]) {
+export async function replaceGroupStudentMembership(groupId: string, students: Student[], memberStudentIds: string[], joinedAtByStudentId: Record<string, string> = {}) {
   const members = Array.from(new Set(memberStudentIds));
   const memberSet = new Set(members);
   const batch = writeBatch(db);
@@ -328,9 +336,15 @@ export async function replaceGroupStudentMembership(groupId: string, students: S
     const currentGroupIds = student.groupIds ?? [];
     const isMember = currentGroupIds.includes(groupId);
     const shouldBeMember = memberSet.has(student.id);
-    if (isMember === shouldBeMember && (!shouldBeMember || student.active !== false)) return;
+    const groupJoinedAt = { ...(student.groupJoinedAt ?? {}) };
+    const previousJoinedAt = groupJoinedAt[groupId];
+    if (shouldBeMember && joinedAtByStudentId[student.id] && (!isMember || !previousJoinedAt)) groupJoinedAt[groupId] = joinedAtByStudentId[student.id];
+    if (!shouldBeMember) delete groupJoinedAt[groupId];
+    const joinedAtChanged = previousJoinedAt !== groupJoinedAt[groupId];
+    if (isMember === shouldBeMember && (!shouldBeMember || student.active !== false) && !joinedAtChanged) return;
     batch.update(doc(db, 'students', student.id), {
       ...(isMember === shouldBeMember ? {} : { groupIds: shouldBeMember ? arrayUnion(groupId) : arrayRemove(groupId) }),
+      ...(joinedAtChanged ? { groupJoinedAt } : {}),
       ...(shouldBeMember ? { active: true } : {}),
       updatedAt: serverTimestamp(),
     });

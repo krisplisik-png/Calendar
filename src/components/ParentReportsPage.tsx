@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, FileText, Save, Send } from 'lucide-react';
+import { DateTime } from 'luxon';
 import type { Group, Lesson, ParentReport, ParentReportStatus, ReportQuestionKey, ReportRating, SchoolUser, Student, UserProfile } from '../types';
 import {
   calculateReportStats, generateParentReportText, parentReportId, reportQuestions, reportRatingLabels,
@@ -8,6 +9,7 @@ import {
 
 const statusLabels: Record<ParentReportStatus, string> = { draft: 'Черновик', ready: 'Готов к проверке', published: 'Опубликован' };
 const normalizeName = (value: string) => value.trim().replace(/\s+/g, ' ').toLocaleLowerCase('ru').replaceAll('ё', 'е');
+const reportDate = (value?: string) => value ? DateTime.fromISO(value).setLocale('ru').toFormat('d MMMM yyyy') : '';
 
 export function ParentReportsPage({ profile, currentUserId, groups, lessons, students, teachers, reports, onSave, onPublish, onError }: {
   profile: UserProfile;
@@ -37,7 +39,7 @@ export function ParentReportsPage({ profile, currentUserId, groups, lessons, stu
   const [notice, setNotice] = useState('');
   const period = periods.find(item => item.id === periodId) ?? periods[0];
   const group = visibleGroups.find(item => item.id === groupId) ?? visibleGroups[0];
-  const reportStudents = useMemo(() => group ? reportStudentsForGroup(lessons, group.id) : [], [lessons, group]);
+  const reportStudents = useMemo(() => group ? reportStudentsForGroup(lessons, group.id, students) : [], [lessons, group, students]);
 
   useEffect(() => {
     if (!groupId && visibleGroups[0]) setGroupId(visibleGroups[0].id);
@@ -162,7 +164,7 @@ export function ParentReportsPage({ profile, currentUserId, groups, lessons, stu
 
       {selected && <section className="report-editor">
         <header><div><p className="eyebrow">ОТЧЁТ РЕБЁНКА</p><h2>{selected.studentName}</h2><span>{selected.groupName} · {period.label}</span></div><span className={`report-status ${selected.status}`}>{statusLabels[selected.status]}</span></header>
-        <div className="report-stat-grid"><article><span>Посещения</span><strong>{selected.stats.attended} из {selected.stats.scheduled}</strong></article><article><span>Домашние работы</span><strong>{selected.stats.homeworkDone} из {selected.stats.homeworkAssigned}</strong></article><article><span>Посещаемость</span><strong>{selected.stats.scheduled ? Math.round(selected.stats.attended / selected.stats.scheduled * 100) : 0}%</strong></article></div>
+        <div className="report-stat-grid"><article><span>Посещения</span><strong>{selected.stats.attended} из {selected.stats.scheduled}</strong><small>Считаем с {reportDate(selected.stats.countedFrom)}</small></article><article><span>Домашние работы</span><strong>{selected.stats.homeworkDone} из {selected.stats.homeworkAssigned}</strong><small>Только после начала обучения</small></article><article><span>Посещаемость</span><strong>{selected.stats.scheduled ? Math.round(selected.stats.attended / selected.stats.scheduled * 100) : 0}%</strong><small>Без уроков до добавления в группу</small></article></div>
         <label>Комментарий преподавателя (необязательно)<textarea value={selected.teacherComment} onChange={event => updateReport(selected.id, { teacherComment: event.target.value })} placeholder="Главные успехи или важное наблюдение" disabled={!selectedEditable} /></label>
         <div className="report-admin-fields">
           <div><h3>Контрольная работа</h3><span>{canManage ? 'Заполняет администратор' : 'После проверки администратором'}</span></div>

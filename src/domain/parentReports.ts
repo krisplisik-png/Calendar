@@ -1,5 +1,5 @@
 import { DateTime } from 'luxon';
-import type { Lesson, ParentReportStats, ReportQuestionKey, ReportRating } from '../types';
+import type { Lesson, ParentReportStats, ReportQuestionKey, ReportRating, Student } from '../types';
 import { expandLessonOccurrences } from './recurrence';
 
 export interface ReportingPeriod {
@@ -13,6 +13,7 @@ export interface ReportingPeriod {
 export interface ReportStudent {
   id: string;
   fullName: string;
+  joinedAt?: string;
 }
 
 export const reportQuestions: Array<{ key: ReportQuestionKey; label: string; shortLabel: string }> = [
@@ -42,24 +43,51 @@ export function reportingPeriods(now = DateTime.now().setZone('Asia/Yekaterinbur
   ];
 }
 
-export function reportStudentsForGroup(lessons: Lesson[], groupId: string): ReportStudent[] {
-  const students = new Map<string, ReportStudent>();
-  lessons.filter(lesson => lesson.groupId === groupId).forEach(lesson => (lesson.studentRoster ?? []).forEach(student => {
+function timestampDate(value: unknown): string | undefined {
+  if (!value || typeof (value as { toDate?: unknown }).toDate !== 'function') return undefined;
+  const date = (value as { toDate: () => Date }).toDate();
+  return Number.isNaN(date.getTime()) ? undefined : DateTime.fromJSDate(date).setZone('Asia/Yekaterinburg').toFormat('yyyy-MM-dd');
+}
+
+const earliest = (values: Array<string | undefined>) => values.filter((value): value is string => Boolean(value)).sort()[0];
+
+export function reportStudentsForGroup(lessons: Lesson[], groupId: string, canonicalStudents: Student[] = []): ReportStudent[] {
+  const groupLessons = lessons.filter(lesson => lesson.groupId === groupId);
+  const students = new Map<string, ReportStudent & { rosterIds: Set<string>; joinedDates: string[] }>();
+  groupLessons.forEach(lesson => (lesson.studentRoster ?? []).forEach(student => {
     const fullName = student.fullName.trim().replace(/\s+/g, ' ');
     if (!fullName) return;
     const key = normalizeName(fullName);
-    if (!students.has(key)) students.set(key, { id: student.id, fullName });
+    const saved = students.get(key) ?? { id: student.id, fullName, rosterIds: new Set<string>(), joinedDates: [] };
+    saved.rosterIds.add(student.id);
+    if (student.joinedAt) saved.joinedDates.push(student.joinedAt);
+    students.set(key, saved);
   }));
-  return Array.from(students.values()).sort((a, b) => a.fullName.localeCompare(b.fullName, 'ru'));
+  return Array.from(students.entries()).map(([key, student]) => {
+    const canonical = canonicalStudents.find(item => item.active !== false && (student.rosterIds.has(item.id) || normalizeName(item.fullName) === key));
+    const firstSavedStatus = earliest(groupLessons.flatMap(lesson => Object.entries(lesson.studentStatusByDate ?? {}).flatMap(([date, statuses]) =>
+      Array.from(student.rosterIds).some(id => Boolean(statuses[id])) ? [date] : [])));
+    const createdAt = timestampDate(canonical?.createdAt);
+    const legacyJoinedAt = canonical?.groupIds?.length === 1
+      ? earliest([firstSavedStatus, createdAt])
+      : firstSavedStatus ?? createdAt;
+    const joinedAt = canonical?.groupJoinedAt?.[groupId]
+      ?? earliest(student.joinedDates)
+      ?? legacyJoinedAt;
+    return { id: student.id, fullName: student.fullName, ...(joinedAt ? { joinedAt } : {}) };
+  }).sort((a, b) => a.fullName.localeCompare(b.fullName, 'ru'));
 }
 
 export function calculateReportStats(lessons: Lesson[], groupId: string, student: ReportStudent, period: ReportingPeriod, today = DateTime.now().setZone('Asia/Yekaterinburg').toFormat('yyyy-MM-dd')): ParentReportStats {
   const end = period.end < today ? period.end : today;
-  const stats: ParentReportStats = { scheduled: 0, attended: 0, homeworkAssigned: 0, homeworkDone: 0 };
-  lessons.filter(lesson => lesson.groupId === groupId).forEach(lesson => {
+  const groupLessons = lessons.filter(lesson => lesson.groupId === groupId);
+  const groupStart = earliest(groupLessons.flatMap(lesson => expandLessonOccurrences(lesson).map(item => item.occurrenceDate).filter(date => date >= period.start && date <= end)));
+  const countedFrom = [period.start, groupStart, student.joinedAt].filter((value): value is string => Boolean(value)).sort().at(-1) ?? period.start;
+  const stats: ParentReportStats = { scheduled: 0, attended: 0, homeworkAssigned: 0, homeworkDone: 0, countedFrom };
+  groupLessons.forEach(lesson => {
     const rosterStudent = (lesson.studentRoster ?? []).find(item => item.id === student.id || normalizeName(item.fullName) === normalizeName(student.fullName));
     if (!rosterStudent) return;
-    expandLessonOccurrences(lesson).filter(item => item.occurrenceDate >= period.start && item.occurrenceDate <= end).forEach(item => {
+    expandLessonOccurrences(lesson).filter(item => item.occurrenceDate >= countedFrom && item.occurrenceDate <= end).forEach(item => {
       stats.scheduled += 1;
       const statuses = lesson.studentStatusByDate?.[item.occurrenceDate];
       const status = statuses?.[rosterStudent.id] ?? statuses?.[student.id];
@@ -123,10 +151,13 @@ export function generateParentReportText(input: {
   recommendation?: string;
 }): string {
   const sections: string[] = [];
+  const countedFrom = input.stats.countedFrom
+    ? `Подсчёт ведётся с ${DateTime.fromISO(input.stats.countedFrom).setLocale('ru').toFormat('d MMMM yyyy')}. `
+    : '';
   const homeworkSentence = input.stats.homeworkAssigned
     ? `Выполнено ${input.stats.homeworkDone} из ${input.stats.homeworkAssigned} заданных домашних работ.`
     : 'Домашние работы, подлежащие проверке, за этот период не зафиксированы.';
-  sections.push(`${input.studentName}: за отчётный период посещено ${input.stats.attended} из ${input.stats.scheduled} занятий. ${homeworkSentence}`);
+  sections.push(`${input.studentName}: ${countedFrom}За отчётный период посещено ${input.stats.attended} из ${input.stats.scheduled} занятий. ${homeworkSentence}`);
   const assessment = reportQuestions.flatMap(question => {
     const rating = input.answers[question.key];
     return rating ? [phrases[question.key][rating]] : [];

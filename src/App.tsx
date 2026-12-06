@@ -201,28 +201,58 @@ export function App() {
       throw nextError;
     }
   }
-  async function synchronizeGroupRoster(groupId: string, roster: NonNullable<Lesson['studentRoster']>, savedLessonId: string) {
+  async function synchronizeGroupRoster(groupId: string, roster: NonNullable<Lesson['studentRoster']>, savedLessonId: string, membershipDate: string) {
     if (!canManage) return;
     const normalize = (value: string) => value.trim().replace(/\s+/g, ' ').toLocaleLowerCase('ru').replaceAll('ё', 'е');
+    const groupLessons = lessons.filter(lesson => lesson.groupId === groupId);
     const uniqueRoster = Array.from(new Map(roster.map(student => [normalize(student.fullName), student])).values());
     const knownStudents = [...students];
     const memberStudentIds: string[] = [];
+    const joinedAtByStudentId: Record<string, string> = {};
+    const enrichedRoster: NonNullable<Lesson['studentRoster']> = [];
+    const timestampDate = (value: unknown) => {
+      if (!value || typeof (value as { toDate?: unknown }).toDate !== 'function') return undefined;
+      return DateTime.fromJSDate((value as { toDate: () => Date }).toDate()).setZone('Asia/Yekaterinburg').toFormat('yyyy-MM-dd');
+    };
+    const earliest = (values: Array<string | undefined>) => values.filter((value): value is string => Boolean(value)).sort()[0];
 
     for (const rosterStudent of uniqueRoster) {
       const normalizedName = normalize(rosterStudent.fullName);
       let student = knownStudents.find(item => item.active !== false && (item.id === rosterStudent.id || normalize(item.fullName) === normalizedName));
+      const matchingRosterIds = new Set(groupLessons.flatMap(lesson => (lesson.studentRoster ?? [])
+        .filter(item => item.id === rosterStudent.id || normalize(item.fullName) === normalizedName)
+        .map(item => item.id)));
+      matchingRosterIds.add(rosterStudent.id);
+      const previousJoinedAt = earliest(groupLessons.flatMap(lesson => (lesson.studentRoster ?? [])
+        .filter(item => matchingRosterIds.has(item.id) || normalize(item.fullName) === normalizedName)
+        .map(item => item.joinedAt)));
+      const firstSavedStatus = earliest(groupLessons.flatMap(lesson => Object.entries(lesson.studentStatusByDate ?? {}).flatMap(([date, statuses]) =>
+        Array.from(matchingRosterIds).some(id => Boolean(statuses[id])) ? [date] : [])));
+      const wasAlreadyInGroup = Boolean(student?.groupIds?.includes(groupId) || previousJoinedAt || firstSavedStatus);
+      const studentCreatedAt = timestampDate(student?.createdAt);
+      const legacyJoinedAt = student?.groupIds?.length === 1
+        ? earliest([firstSavedStatus, studentCreatedAt])
+        : firstSavedStatus ?? studentCreatedAt;
+      const joinedAt = rosterStudent.joinedAt
+        ?? student?.groupJoinedAt?.[groupId]
+        ?? previousJoinedAt
+        ?? (wasAlreadyInGroup ? legacyJoinedAt ?? earliest(groupLessons.map(lesson => lesson.date)) : membershipDate)
+        ?? membershipDate;
       if (!student) {
-        const reference = await createStudent(profile.schoolId, rosterStudent.fullName, [groupId]);
-        student = { id: reference.id, schoolId: profile.schoolId, fullName: rosterStudent.fullName, groupIds: [groupId], active: true } as Student;
+        const reference = await createStudent(profile.schoolId, rosterStudent.fullName, [groupId], joinedAt);
+        student = { id: reference.id, schoolId: profile.schoolId, fullName: rosterStudent.fullName, groupIds: [groupId], groupJoinedAt: { [groupId]: joinedAt }, active: true } as Student;
         knownStudents.push(student);
       }
       memberStudentIds.push(student.id);
+      joinedAtByStudentId[student.id] = joinedAt;
+      enrichedRoster.push({ ...rosterStudent, joinedAt });
     }
 
-    await replaceGroupStudentMembership(groupId, knownStudents, memberStudentIds);
-    await Promise.all(lessons
-      .filter(lesson => lesson.groupId === groupId && lesson.id !== savedLessonId)
-      .map(lesson => updateLesson(lesson.id, { studentRoster: uniqueRoster })));
+    await replaceGroupStudentMembership(groupId, knownStudents, memberStudentIds, joinedAtByStudentId);
+    await Promise.all([
+      updateLesson(savedLessonId, { studentRoster: enrichedRoster }),
+      ...groupLessons.filter(lesson => lesson.id !== savedLessonId).map(lesson => updateLesson(lesson.id, { studentRoster: enrichedRoster })),
+    ]);
   }
   async function saveLesson(input: LessonInput) {
     if (input.endTime <= input.startTime) throw new Error('Время окончания должно быть позже начала.');
@@ -245,7 +275,7 @@ export function App() {
     const currentHomework = submittedCurrentHomework.trim()
       || storedCurrentHomework.trim()
       || publicCurrentHomework;
-    const studentRoster = lessonStudents.map(student => ({ id: student.id, fullName: student.fullName.trim() })).filter(student => student.fullName);
+    const studentRoster = lessonStudents.map(student => ({ id: student.id, fullName: student.fullName.trim(), ...(student.joinedAt ? { joinedAt: student.joinedAt } : {}) })).filter(student => student.fullName);
     const dateStatuses = Object.fromEntries(lessonStudents.filter(student => student.fullName.trim()).map(student => [student.id, { attended: student.attended, homeworkDone: student.homeworkAssigned ? student.homeworkDone : false, homeworkAssigned: student.homeworkAssigned }]));
     const studentStatusByDate = { ...(editingLesson?.studentStatusByDate ?? {}), [statusDate]: dateStatuses };
     const attendanceCompletedDates = lessonStudents.some(student => student.fullName.trim())
@@ -329,12 +359,12 @@ export function App() {
       await saveProgress(editingLesson.id);
       await saveNextHomework(editingLesson.id);
       await propagateCorrectedStudentNames();
-      await synchronizeGroupRoster(input.groupId, studentRoster, editingLesson.id);
+      await synchronizeGroupRoster(input.groupId, studentRoster, editingLesson.id, statusDate);
       if (editingLesson.groupId !== input.groupId) {
         const previousGroupRoster = lessons
           .filter(lesson => lesson.groupId === editingLesson.groupId && lesson.id !== editingLesson.id)
           .flatMap(lesson => lesson.studentRoster ?? []);
-        await synchronizeGroupRoster(editingLesson.groupId, previousGroupRoster, editingLesson.id);
+        await synchronizeGroupRoster(editingLesson.groupId, previousGroupRoster, editingLesson.id, statusDate);
       }
       await publishPublicLesson(editingLesson.id, profile.schoolId, { ...editingLesson, ...lessonPayload, studentRoster, parentCommentByDate }, selectedGroup);
       await publishCurrentProgress(editingLesson.id);
@@ -343,7 +373,7 @@ export function App() {
       const newLesson = { ...lessonPayload, studentRoster, studentStatusByDate, attendanceCompletedDates, parentCommentByDate };
       const created = await createLesson(profile.schoolId, newLesson);
       await saveNextHomework(created.id);
-      await synchronizeGroupRoster(input.groupId, studentRoster, created.id);
+      await synchronizeGroupRoster(input.groupId, studentRoster, created.id, input.date);
       await publishPublicLesson(created.id, profile.schoolId, newLesson, selectedGroup);
       await publishCurrentProgress(created.id);
       await publishNextHomework(created.id);
@@ -355,12 +385,21 @@ export function App() {
   async function addStudentManually(fullName: string, groupIds: string[]) {
     const normalize = (value: string) => value.trim().replace(/\s+/g, ' ').toLocaleLowerCase('ru').replaceAll('ё', 'е');
     const cleanName = fullName.trim().replace(/\s+/g, ' ');
+    const joinedAt = DateTime.now().setZone('Asia/Yekaterinburg').toFormat('yyyy-MM-dd');
     let student = students.find(item => item.active !== false && normalize(item.fullName) === normalize(cleanName));
     if (student) {
-      await attachStudentToGroups(student, groupIds);
+      const newGroupIds = groupIds.filter(groupId => !student!.groupIds.includes(groupId));
+      if (newGroupIds.length) {
+        await attachStudentToGroups(student, newGroupIds, joinedAt);
+        student = {
+          ...student,
+          groupIds: Array.from(new Set([...student.groupIds, ...newGroupIds])),
+          groupJoinedAt: { ...(student.groupJoinedAt ?? {}), ...Object.fromEntries(newGroupIds.map(groupId => [groupId, joinedAt])) },
+        };
+      }
     } else {
-      const reference = await createStudent(profile.schoolId, cleanName, groupIds);
-      student = { id: reference.id, schoolId: profile.schoolId, fullName: cleanName, groupIds, active: true } as Student;
+      const reference = await createStudent(profile.schoolId, cleanName, groupIds, joinedAt);
+      student = { id: reference.id, schoolId: profile.schoolId, fullName: cleanName, groupIds, groupJoinedAt: Object.fromEntries(groupIds.map(groupId => [groupId, joinedAt])), active: true } as Student;
     }
     const rosterUpdate = Promise.all(lessons.filter(lesson => groupIds.includes(lesson.groupId)).map(lesson => {
       const roster = lesson.studentRoster ?? [];
@@ -368,7 +407,8 @@ export function App() {
       const group = groups.find(item => item.id === lesson.groupId);
       const pairIndex = pairStudentNames(group).findIndex(name => normalize(name) === normalize(cleanName));
       const rosterStudentId = group?.kind === 'pair' && pairIndex >= 0 ? `pair_${group.id}_${pairIndex}` : student!.id;
-      return exists ? Promise.resolve() : updateLesson(lesson.id, { studentRoster: [...roster, { id: rosterStudentId, fullName: cleanName }] });
+      const membershipJoinedAt = student!.groupJoinedAt?.[lesson.groupId] ?? joinedAt;
+      return exists ? Promise.resolve() : updateLesson(lesson.id, { studentRoster: [...roster, { id: rosterStudentId, fullName: cleanName, joinedAt: membershipJoinedAt }] });
     }));
     await rosterUpdate;
     return student;
