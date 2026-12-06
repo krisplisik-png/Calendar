@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { DateTime } from 'luxon';
-import { getParentMonth, getParentView, getPublicLessonFeedback } from '../data/firestore';
+import { getParentMonth, getParentView, getPublicLessonFeedback, subscribeToPublicStudentReports } from '../data/firestore';
 import { summarizeHomeworkResults } from '../domain/lessonProgress';
-import type { ParentLessonView, ParentMonthView, ParentView } from '../types';
+import type { ParentLessonView, ParentMonthView, ParentView, PublicParentReport } from '../types';
+import { ParentFeedbackReports } from './ParentFeedbackReports';
 
 interface ParentLessonFeedback {
   comment: string;
@@ -41,6 +42,7 @@ export function ParentPage({ token }: { token: string }) {
   const [commentLoading, setCommentLoading] = useState(false);
   const [feedbackByLesson, setFeedbackByLesson] = useState<Record<string, ParentLessonFeedback>>({});
   const [summaryLoading, setSummaryLoading] = useState(false);
+  const [reports, setReports] = useState<PublicParentReport[]>([]);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -89,6 +91,10 @@ export function ParentPage({ token }: { token: string }) {
     void loadMonth();
     return () => { active = false; };
   }, [token, month, view]);
+  useEffect(() => {
+    if (!studentId) { setReports([]); return; }
+    return subscribeToPublicStudentReports(studentId, setReports, () => setReports([]));
+  }, [studentId]);
   const lessons = useMemo(() => (monthData?.lessons ?? []).filter(item => !studentId || item.studentIds.includes(studentId)), [monthData, studentId]);
   useEffect(() => {
     let active = true;
@@ -113,6 +119,7 @@ export function ParentPage({ token }: { token: string }) {
   if (error || !view || !view.active) return <main className="parent-state"><div><h1>Ссылка недействительна</h1><p>{error || 'Попросите администратора школы прислать новую ссылку.'}</p></div></main>;
   return <main className="parent-page">
     <header className="parent-header"><div><p className="eyebrow">PEAKWAY</p><h1>Расписание {student?.fullName ?? ''}</h1><p>Занятия и домашние задания</p></div>{view.students.length > 1 && <div className="child-switcher">{view.students.map(item => <button className={item.id === studentId ? 'active' : ''} onClick={() => setStudentId(item.id)} key={item.id}>{item.fullName}</button>)}</div>}</header>
+    <ParentFeedbackReports reports={reports} />
     <section className="parent-calendar-card">
       <div className="parent-month-nav"><button onClick={() => setMonth(cursor.minus({ months: 1 }).toFormat('yyyy-MM'))}><ChevronLeft /></button><button onClick={() => setMonth(DateTime.now().setZone('Asia/Yekaterinburg').toFormat('yyyy-MM'))}>Сегодня</button><h2>{cursor.setLocale('ru').toFormat('LLLL yyyy')}</h2><button onClick={() => setMonth(cursor.plus({ months: 1 }).toFormat('yyyy-MM'))}><ChevronRight /></button></div>
       <div className="parent-weekdays">{['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map(day => <span key={day}>{day}</span>)}</div>

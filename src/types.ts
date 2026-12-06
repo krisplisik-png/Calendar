@@ -95,6 +95,64 @@ export interface ParentAccess {
   updatedAt: Timestamp;
 }
 
+export type ReportRating = 'excellent' | 'good' | 'developing' | 'attention';
+export type ReportQuestionKey = 'participation' | 'material' | 'speaking' | 'readingWriting' | 'independence' | 'progress';
+export type ParentReportStatus = 'draft' | 'ready' | 'published';
+
+export interface ParentReportStats {
+  scheduled: number;
+  attended: number;
+  homeworkAssigned: number;
+  homeworkDone: number;
+}
+
+export interface ParentReport {
+  id: string;
+  schoolId: string;
+  periodId: string;
+  periodLabel: string;
+  periodStart: string;
+  periodEnd: string;
+  groupId: string;
+  groupName: string;
+  studentId: string;
+  canonicalStudentId?: string;
+  studentName: string;
+  teacherId: string;
+  answers: Partial<Record<ReportQuestionKey, ReportRating>>;
+  teacherComment: string;
+  controlEarned?: number | null;
+  controlMax?: number | null;
+  controlNotes: string;
+  recommendation: string;
+  stats: ParentReportStats;
+  generatedText: string;
+  status: ParentReportStatus;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+  publishedAt?: Timestamp | string;
+}
+
+export interface PublicParentReport {
+  id: string;
+  periodId: string;
+  periodLabel: string;
+  periodStart: string;
+  periodEnd: string;
+  groupId: string;
+  groupName: string;
+  studentId: string;
+  studentName: string;
+  teacherName?: string;
+  stats: ParentReportStats;
+  controlEarned?: number | null;
+  controlMax?: number | null;
+  controlNotes: string;
+  recommendation: string;
+  generatedText: string;
+  publishedAt: string;
+}
+
 export interface ParentStudent {
   id: string;
   fullName: string;

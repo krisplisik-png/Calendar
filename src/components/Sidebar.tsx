@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CalendarDays, CreditCard, FileSpreadsheet, GraduationCap, Link2, LogOut, Pencil, Plus, Trash2, Users } from 'lucide-react';
+import { CalendarDays, CreditCard, FileSpreadsheet, FileText, GraduationCap, Link2, LogOut, Pencil, Plus, Trash2, Users } from 'lucide-react';
 import type { Group, UserProfile } from '../types';
 
 interface Props {
@@ -10,8 +10,8 @@ interface Props {
   onAddGroup: () => void;
   onEditGroup: (group: Group) => void;
   onDeleteGroup: (group: Group) => Promise<void>;
-  activeView: 'calendar' | 'payments';
-  onNavigate: (view: 'calendar' | 'payments') => void;
+  activeView: 'calendar' | 'payments' | 'reports';
+  onNavigate: (view: 'calendar' | 'payments' | 'reports') => void;
   canManage: boolean;
   canViewParents: boolean;
   onManageTeachers: () => void;
@@ -39,7 +39,7 @@ export function Sidebar({ profile, groups, selected, onToggle, onAddGroup, onEdi
   }
   return <aside className="sidebar">
     <div className="brand"><CalendarDays size={24} /><span>Мой календарь</span></div>
-    <nav className="sidebar-nav"><button className={activeView === 'calendar' ? 'nav-active' : ''} onClick={() => onNavigate('calendar')}><CalendarDays size={18} />Расписание</button>{canManage && <button className={activeView === 'payments' ? 'nav-active' : ''} onClick={() => onNavigate('payments')}><CreditCard size={18} />Оплаты</button>}{canManage && <button onClick={onManageTeachers}><GraduationCap size={18} />Учителя</button>}{canViewParents && <button onClick={onManageParents}><Link2 size={18} />Родительские ссылки</button>}{canManage && <button onClick={onExportGroups}><FileSpreadsheet size={18} />Экспорт в Excel</button>}</nav>
+    <nav className="sidebar-nav"><button className={activeView === 'calendar' ? 'nav-active' : ''} onClick={() => onNavigate('calendar')}><CalendarDays size={18} />Расписание</button><button className={activeView === 'reports' ? 'nav-active' : ''} onClick={() => onNavigate('reports')}><FileText size={18} />Отчёты родителям</button>{canManage && <button className={activeView === 'payments' ? 'nav-active' : ''} onClick={() => onNavigate('payments')}><CreditCard size={18} />Оплаты</button>}{canManage && <button onClick={onManageTeachers}><GraduationCap size={18} />Учителя</button>}{canViewParents && <button onClick={onManageParents}><Link2 size={18} />Родительские ссылки</button>}{canManage && <button onClick={onExportGroups}><FileSpreadsheet size={18} />Экспорт в Excel</button>}</nav>
     <div className="sidebar-section">
       <div className="section-title"><span><Users size={16} />Ученики и группы</span>{canManage && <button onClick={onAddGroup} aria-label="Добавить ученика или группу"><Plus size={17} /></button>}</div>
       <div className="group-list">

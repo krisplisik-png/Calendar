@@ -34,6 +34,21 @@ service cloud.firestore {
       allow delete: if sameSchool(resource.data.schoolId) && managesFinance();
     }
 
+    match /parentReports/{reportId} {
+      allow read: if sameSchool(resource.data.schoolId) && (manager() || controller() || (profile().role == 'teacher' && resource.data.teacherId == request.auth.uid));
+      allow create: if sameSchool(request.resource.data.schoolId) && (manager() || (profile().role == 'teacher' && request.resource.data.teacherId == request.auth.uid && request.resource.data.status in ['draft', 'ready']));
+      allow update: if sameSchool(resource.data.schoolId) && sameSchool(request.resource.data.schoolId) && (manager() || (profile().role == 'teacher' && resource.data.teacherId == request.auth.uid && request.resource.data.teacherId == request.auth.uid && resource.data.status != 'published' && request.resource.data.status in ['draft', 'ready']));
+      allow delete: if sameSchool(resource.data.schoolId) && manager();
+    }
+
+    match /publicParentReports/{reportId} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if sameSchool(request.resource.data.schoolId) && manager();
+      allow update: if sameSchool(resource.data.schoolId) && sameSchool(request.resource.data.schoolId) && manager();
+      allow delete: if sameSchool(resource.data.schoolId) && manager();
+    }
+
     match /students/{studentId} {
       allow read: if sameSchool(resource.data.schoolId) && (manager() || controller());
       allow create: if sameSchool(request.resource.data.schoolId) && manager();

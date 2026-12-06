@@ -4,7 +4,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { DateTime } from 'luxon';
-import type { Group, Lesson, ParentAccess, ParentMonthView, ParentView, Payment, PublicGroupLesson, SchoolUser, Student } from '../types';
+import type { Group, Lesson, ParentAccess, ParentMonthView, ParentReport, ParentView, Payment, PublicGroupLesson, PublicParentReport, SchoolUser, Student } from '../types';
 import { buildParentLessons, generateParentToken, parentMonthKeys } from '../domain/parentViews';
 import { HOMEWORK_DATE_KEY, homeworkFromPublicFeedback } from '../domain/lessonProgress';
 
@@ -234,6 +234,60 @@ export function subscribeToPayments(schoolId: string, month: string, next: (item
 
 export async function savePayment(payment: Omit<Payment, 'createdAt' | 'updatedAt'>) {
   return setDoc(doc(db, 'payments', payment.id), { ...payment, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }, { merge: true });
+}
+
+export function subscribeToParentReports(schoolId: string, next: (items: ParentReport[]) => void, error: ErrorHandler, teacherId?: string): Unsubscribe {
+  const reportsQuery = teacherId
+    ? query(collection(db, 'parentReports'), where('teacherId', '==', teacherId))
+    : query(collection(db, 'parentReports'), where('schoolId', '==', schoolId));
+  return onSnapshot(reportsQuery, snapshot => next(snapshot.docs.map(item => mapDocument<ParentReport>(item.data(), item.id))), error);
+}
+
+export async function saveParentReport(report: ParentReport) {
+  const { id, updatedAt: _updatedAt, publishedAt: _publishedAt, ...content } = report;
+  const reference = doc(db, 'parentReports', id);
+  return setDoc(reference, {
+    ...withoutUndefined(content),
+    createdAt: report.createdAt ?? serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  }, { merge: true });
+}
+
+export async function publishParentReport(report: ParentReport, teacherName: string) {
+  const publishedAt = new Date().toISOString();
+  const publicReport: PublicParentReport = {
+    id: report.id, periodId: report.periodId, periodLabel: report.periodLabel, periodStart: report.periodStart, periodEnd: report.periodEnd,
+    groupId: report.groupId, groupName: report.groupName, studentId: report.studentId, studentName: report.studentName,
+    ...(teacherName ? { teacherName } : {}), stats: report.stats,
+    ...(typeof report.controlEarned === 'number' ? { controlEarned: report.controlEarned } : {}),
+    ...(typeof report.controlMax === 'number' ? { controlMax: report.controlMax } : {}),
+    controlNotes: report.controlNotes, recommendation: report.recommendation, generatedText: report.generatedText, publishedAt,
+  };
+  const publicReferences = [
+    doc(db, 'publicParentReports', `${report.groupId}__${report.studentId}`),
+    ...(report.canonicalStudentId ? [doc(db, 'publicParentReports', `student__${report.canonicalStudentId}`)] : []),
+  ];
+  const publicSnapshots = await Promise.all(publicReferences.map(reference => getDoc(reference)));
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'parentReports', report.id), { ...withoutUndefined(report as unknown as Record<string, unknown>), status: 'published', publishedAt: serverTimestamp(), updatedAt: serverTimestamp() }, { merge: true });
+  publicReferences.forEach((reference, index) => {
+    const snapshot = publicSnapshots[index];
+    const previous = snapshot.exists() ? (snapshot.data().reports ?? []) as PublicParentReport[] : [];
+    const reports = [...previous.filter(item => item.periodId !== report.periodId || item.groupId !== report.groupId), publicReport]
+      .sort((a, b) => b.periodEnd.localeCompare(a.periodEnd));
+    batch.set(reference, { schoolId: report.schoolId, groupId: report.groupId, studentId: report.studentId, reports, updatedAt: serverTimestamp() }, { merge: true });
+  });
+  await batch.commit();
+}
+
+export function subscribeToPublicParentReports(groupId: string, studentId: string, next: (items: PublicParentReport[]) => void, error: ErrorHandler): Unsubscribe {
+  const reference = doc(db, 'publicParentReports', `${groupId}__${studentId}`);
+  return onSnapshot(reference, snapshot => next(snapshot.exists() ? (snapshot.data().reports ?? []) as PublicParentReport[] : []), error);
+}
+
+export function subscribeToPublicStudentReports(studentId: string, next: (items: PublicParentReport[]) => void, error: ErrorHandler): Unsubscribe {
+  const reference = doc(db, 'publicParentReports', `student__${studentId}`);
+  return onSnapshot(reference, snapshot => next(snapshot.exists() ? (snapshot.data().reports ?? []) as PublicParentReport[] : []), error);
 }
 
 export function subscribeToTeachers(schoolId: string, next: (items: SchoolUser[]) => void, error: ErrorHandler): Unsubscribe {

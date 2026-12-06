@@ -24,8 +24,10 @@ import { ParentAccessDialog } from './components/ParentAccessDialog';
 import { ParentPage } from './components/ParentPage';
 import { GroupParentPage } from './components/GroupParentPage';
 import { GroupsExportDialog } from './components/GroupsExportDialog';
+import { ParentReportsPage } from './components/ParentReportsPage';
 import { attachStudentToGroups, createStudent, disableParentLink, rebuildParentView, rebuildParentViewsForSchool, renameParentStudent, repairParentViewRootsForSchool, replaceGroupStudentMembership, subscribeToParentAccess, subscribeToStudents, updateScheduledStudentName } from './data/firestore';
-import type { ParentAccess, Student } from './types';
+import { publishParentReport, saveParentReport, subscribeToParentReports } from './data/firestore';
+import type { ParentAccess, ParentReport, Student } from './types';
 
 type Zone = 'Asia/Yekaterinburg' | 'Europe/Moscow';
 
@@ -44,11 +46,12 @@ export function App() {
   const [editingLesson, setEditingLesson] = useState<Lesson | null>(null);
   const [editingOccurrenceDate, setEditingOccurrenceDate] = useState<string | null>(null);
   const [initialDate, setInitialDate] = useState<string>();
-  const [activeView, setActiveView] = useState<'calendar' | 'payments'>('calendar');
+  const [activeView, setActiveView] = useState<'calendar' | 'payments' | 'reports'>('calendar');
   const [teachers, setTeachers] = useState<SchoolUser[]>([]);
   const [teacherDialog, setTeacherDialog] = useState(false);
   const [students, setStudents] = useState<Student[]>([]);
   const [parentAccess, setParentAccess] = useState<ParentAccess[]>([]);
+  const [parentReports, setParentReports] = useState<ParentReport[]>([]);
   const [parentDialog, setParentDialog] = useState(false);
   const [parentSyncing, setParentSyncing] = useState(false);
   const [parentSyncError, setParentSyncError] = useState('');
@@ -73,7 +76,8 @@ export function App() {
     const offTeachers = ['owner', 'admin', 'controller'].includes(userProfile.role) ? subscribeToTeachers(userProfile.schoolId, setTeachers, handleError) : () => undefined;
     const offStudents = ['owner', 'admin', 'controller'].includes(userProfile.role) ? subscribeToStudents(userProfile.schoolId, setStudents, handleError) : () => undefined;
     const offParentAccess = ['owner', 'admin', 'controller'].includes(userProfile.role) ? subscribeToParentAccess(userProfile.schoolId, setParentAccess, handleError) : () => undefined;
-    return () => { offGroups(); offLessons(); offTeachers(); offStudents(); offParentAccess(); };
+    const offParentReports = subscribeToParentReports(userProfile.schoolId, setParentReports, handleError, userProfile.role === 'teacher' ? firebaseUser?.uid : undefined);
+    return () => { offGroups(); offLessons(); offTeachers(); offStudents(); offParentAccess(); offParentReports(); };
   }, [userProfile, firebaseUser]);
   useEffect(() => {
     if (!userProfile || !['owner', 'admin'].includes(userProfile.role)) return;
@@ -502,7 +506,7 @@ export function App() {
   return <div className="app-shell">
     <Sidebar profile={userProfile} groups={groups} selected={selectedGroups} onToggle={toggleGroup} onAddGroup={() => { setEditingGroup(null); setGroupDialog(true); }} onEditGroup={group => { setEditingGroup(group); setGroupDialog(true); }} onDeleteGroup={deleteGroup} activeView={activeView} onNavigate={setActiveView} canManage={canManage} canViewParents={canViewParents} onManageTeachers={() => setTeacherDialog(true)} onManageParents={() => setParentDialog(true)} onExportGroups={() => setExportDialog(true)} onLogout={logout} />
     <main className="workspace">
-      {activeView === 'payments' ? <PaymentsPage profile={profile} groups={groups} lessons={lessons} onError={setDataError} /> : <>
+      {activeView === 'payments' ? <PaymentsPage profile={profile} groups={groups} lessons={lessons} onError={setDataError} /> : activeView === 'reports' ? <ParentReportsPage profile={profile} currentUserId={firebaseUser.uid} groups={groups} lessons={lessons} students={students} teachers={teachers} reports={parentReports} onSave={saveParentReport} onPublish={publishParentReport} onError={message => setDataError(message)} /> : <>
       <header className="topbar">
         <div><p className="eyebrow">КАЛЕНДАРЬ ШКОЛЫ</p><h1>Расписание</h1></div>
         {controllerMode && <span className="controller-badge">Контроль · только просмотр</span>}
@@ -535,7 +539,7 @@ export function App() {
         />
       </section>
       </>}
-      {dataError && activeView === 'payments' && <div className="data-error floating-error" role="alert">{dataError}<button onClick={() => setDataError(null)}>×</button></div>}
+      {dataError && activeView !== 'calendar' && <div className="data-error floating-error" role="alert">{dataError}<button onClick={() => setDataError(null)}>×</button></div>}
     </main>
     {groupDialog && canManage && <GroupDialog group={editingGroup} onClose={() => { setGroupDialog(false); setEditingGroup(null); }} onSave={saveGroup} />}
     {teacherDialog && canManage && <TeacherAssignmentsDialog groups={groups} teachers={teachers} onAssign={assignTeacher} onSubstitute={assignSubstitute} onClose={() => setTeacherDialog(false)} />}

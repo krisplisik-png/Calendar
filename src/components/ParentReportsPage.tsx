@@ -1,0 +1,172 @@
+import { useEffect, useMemo, useState } from 'react';
+import { CheckCircle2, FileText, Save, Send } from 'lucide-react';
+import type { Group, Lesson, ParentReport, ParentReportStatus, ReportQuestionKey, ReportRating, SchoolUser, Student, UserProfile } from '../types';
+import {
+  calculateReportStats, generateParentReportText, parentReportId, reportQuestions, reportRatingLabels,
+  reportStudentsForGroup, reportingPeriods, type ReportStudent,
+} from '../domain/parentReports';
+
+const statusLabels: Record<ParentReportStatus, string> = { draft: 'Черновик', ready: 'Готов к проверке', published: 'Опубликован' };
+const normalizeName = (value: string) => value.trim().replace(/\s+/g, ' ').toLocaleLowerCase('ru').replaceAll('ё', 'е');
+
+export function ParentReportsPage({ profile, currentUserId, groups, lessons, students, teachers, reports, onSave, onPublish, onError }: {
+  profile: UserProfile;
+  currentUserId: string;
+  groups: Group[];
+  lessons: Lesson[];
+  students: Student[];
+  teachers: SchoolUser[];
+  reports: ParentReport[];
+  onSave: (report: ParentReport) => Promise<void>;
+  onPublish: (report: ParentReport, teacherName: string) => Promise<void>;
+  onError: (message: string) => void;
+}) {
+  const canManage = ['owner', 'admin'].includes(profile.role);
+  const readOnly = profile.role === 'controller';
+  const visibleGroups = useMemo(() => groups
+    .filter(group => ['group', 'pair', 'individual'].includes(group.kind ?? 'group'))
+    .filter(group => profile.role !== 'teacher' || group.teacherId === currentUserId)
+    .sort((a, b) => a.name.localeCompare(b.name, 'ru')), [groups, profile.role, currentUserId]);
+  const periods = useMemo(() => reportingPeriods(), []);
+  const [periodId, setPeriodId] = useState(periods[0].id);
+  const [groupId, setGroupId] = useState('');
+  const [selectedStudentId, setSelectedStudentId] = useState('');
+  const [drafts, setDrafts] = useState<Record<string, ParentReport>>({});
+  const [dirtyIds, setDirtyIds] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+  const period = periods.find(item => item.id === periodId) ?? periods[0];
+  const group = visibleGroups.find(item => item.id === groupId) ?? visibleGroups[0];
+  const reportStudents = useMemo(() => group ? reportStudentsForGroup(lessons, group.id) : [], [lessons, group]);
+
+  useEffect(() => {
+    if (!groupId && visibleGroups[0]) setGroupId(visibleGroups[0].id);
+    if (groupId && !visibleGroups.some(item => item.id === groupId)) setGroupId(visibleGroups[0]?.id ?? '');
+  }, [visibleGroups, groupId]);
+
+  useEffect(() => {
+    if (!group || !period) { setDrafts({}); return; }
+    const next: Record<string, ParentReport> = {};
+    reportStudents.forEach(student => {
+      const id = parentReportId(profile.schoolId, period.id, group.id, student.id);
+      const existing = reports.find(item => item.id === id);
+      const canonicalStudent = students.find(item => item.active !== false && item.groupIds.includes(group.id) && normalizeName(item.fullName) === normalizeName(student.fullName))
+        ?? students.find(item => item.active !== false && normalizeName(item.fullName) === normalizeName(student.fullName));
+      const stats = calculateReportStats(lessons, group.id, student, period);
+      const base: ParentReport = existing ? { ...existing, ...(existing.canonicalStudentId || !canonicalStudent ? {} : { canonicalStudentId: canonicalStudent.id }), stats } : {
+        id, schoolId: profile.schoolId, periodId: period.id, periodLabel: period.label, periodStart: period.start, periodEnd: period.end,
+        groupId: group.id, groupName: group.name, studentId: student.id, ...(canonicalStudent ? { canonicalStudentId: canonicalStudent.id } : {}), studentName: student.fullName, teacherId: group.teacherId ?? '',
+        answers: {}, teacherComment: '', controlNotes: '', recommendation: '', stats, generatedText: '', status: 'draft',
+      };
+      next[id] = { ...base, generatedText: generateParentReportText(base) };
+    });
+    setDrafts(next);
+    setDirtyIds(new Set());
+    setSelectedStudentId(current => reportStudents.some(student => student.id === current) ? current : reportStudents[0]?.id ?? '');
+  }, [group?.id, group?.name, group?.teacherId, period.id, reports, lessons, students, profile.schoolId]);
+
+  const draftList = reportStudents.map(student => drafts[parentReportId(profile.schoolId, period.id, group?.id ?? '', student.id)]).filter((value): value is ParentReport => Boolean(value));
+  const selected = draftList.find(report => report.studentId === selectedStudentId) ?? draftList[0];
+  const readyCount = draftList.filter(report => report.status === 'ready' || report.status === 'published').length;
+  const publishedCount = draftList.filter(report => report.status === 'published').length;
+
+  function updateReport(reportId: string, patch: Partial<ParentReport>) {
+    setDrafts(current => {
+      const previous = current[reportId];
+      if (!previous) return current;
+      const updated = { ...previous, ...patch };
+      updated.generatedText = generateParentReportText(updated);
+      return { ...current, [reportId]: updated };
+    });
+    setDirtyIds(current => new Set(current).add(reportId));
+    setNotice('');
+  }
+
+  function updateAnswer(reportId: string, question: ReportQuestionKey, rating: ReportRating | '') {
+    const report = drafts[reportId];
+    if (!report) return;
+    const answers = { ...report.answers };
+    if (rating) answers[question] = rating; else delete answers[question];
+    updateReport(reportId, { answers });
+  }
+
+  async function saveReports(items = draftList.filter(report => dirtyIds.has(report.id))) {
+    if (!items.length) { setNotice('Все изменения уже сохранены.'); return; }
+    setBusy(true); setNotice('');
+    try {
+      await Promise.all(items.map(report => onSave(report)));
+      setDirtyIds(current => {
+        const next = new Set(current);
+        items.forEach(item => next.delete(item.id));
+        return next;
+      });
+      setNotice('Изменения сохранены.');
+    } catch (error) {
+      onError(error instanceof Error ? error.message : String(error));
+    } finally { setBusy(false); }
+  }
+
+  async function markReady(report: ParentReport) {
+    const updated = { ...report, status: 'ready' as const };
+    updated.generatedText = generateParentReportText(updated);
+    setBusy(true); setNotice('');
+    try {
+      await onSave(updated);
+      setDrafts(current => ({ ...current, [report.id]: updated }));
+      setDirtyIds(current => { const next = new Set(current); next.delete(report.id); return next; });
+      setNotice(`Отчёт для ${report.studentName} передан администратору.`);
+    } catch (error) { onError(error instanceof Error ? error.message : String(error)); }
+    finally { setBusy(false); }
+  }
+
+  async function publish(report: ParentReport) {
+    const teacher = teachers.find(item => item.id === report.teacherId);
+    const updated = { ...report, status: 'published' as const, generatedText: generateParentReportText(report) };
+    setBusy(true); setNotice('');
+    try {
+      await onPublish(updated, teacher?.name || teacher?.email || '');
+      setDrafts(current => ({ ...current, [report.id]: updated }));
+      setDirtyIds(current => { const next = new Set(current); next.delete(report.id); return next; });
+      setNotice(`Отчёт для ${report.studentName} опубликован родителю.`);
+    } catch (error) { onError(error instanceof Error ? error.message : String(error)); }
+    finally { setBusy(false); }
+  }
+
+  const selectedComplete = selected ? reportQuestions.every(question => Boolean(selected.answers[question.key])) : false;
+  const selectedEditable = selected ? !readOnly && (canManage || selected.status !== 'published') : false;
+  const selectedControlValid = selected
+    ? (selected.controlEarned == null && selected.controlMax == null)
+      || (typeof selected.controlEarned === 'number' && typeof selected.controlMax === 'number' && selected.controlMax > 0 && selected.controlEarned >= 0 && selected.controlEarned <= selected.controlMax)
+    : false;
+
+  return <section className="reports-page">
+    <header className="reports-header"><div><p className="eyebrow">ОБРАТНАЯ СВЯЗЬ</p><h1>Отчёты родителям</h1><span>Преподаватель оценивает детей, календарь сам считает посещения и домашние.</span></div><div className="reports-header-summary"><strong>{publishedCount}</strong><span>опубликовано из {draftList.length}</span></div></header>
+    <div className="reports-toolbar">
+      <label>Отчётный период<select value={periodId} onChange={event => setPeriodId(event.target.value)}>{periods.map(item => <option value={item.id} key={item.id}>{item.shortLabel} · {item.label}</option>)}</select></label>
+      <label>Группа<select value={group?.id ?? ''} onChange={event => setGroupId(event.target.value)}><option value="">Выберите группу</option>{visibleGroups.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label>
+      <div className="reports-progress"><span>Готовность группы</span><strong>{readyCount} из {draftList.length}</strong><div><i style={{ width: `${draftList.length ? readyCount / draftList.length * 100 : 0}%` }} /></div></div>
+    </div>
+
+    {!visibleGroups.length ? <div className="reports-empty">Для этого преподавателя пока нет закреплённых групп.</div> : !reportStudents.length ? <div className="reports-empty">В занятиях выбранной группы пока нет учеников.</div> : <>
+      <div className="reports-matrix-wrap"><table className="reports-matrix"><thead><tr><th>Ученик</th>{reportQuestions.map(question => <th title={question.label} key={question.key}>{question.shortLabel}</th>)}<th>Статус</th></tr></thead><tbody>{draftList.map(report => <tr className={selected?.id === report.id ? 'selected' : ''} key={report.id} onClick={() => setSelectedStudentId(report.studentId)}><th>{report.studentName}<small>{report.stats.attended}/{report.stats.scheduled} посещений · Д/з {report.stats.homeworkDone}/{report.stats.homeworkAssigned}</small></th>{reportQuestions.map(question => <td key={question.key}><select aria-label={`${question.label}: ${report.studentName}`} value={report.answers[question.key] ?? ''} onClick={event => event.stopPropagation()} onChange={event => updateAnswer(report.id, question.key, event.target.value as ReportRating | '')} disabled={readOnly || (!canManage && report.status === 'published')}><option value="">Не выбрано</option>{Object.entries(reportRatingLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></td>)}<td><span className={`report-status ${report.status}`}>{statusLabels[report.status]}</span></td></tr>)}</tbody></table></div>
+      {!readOnly && <div className="reports-save-row"><span>{dirtyIds.size ? `Несохранённых изменений: ${dirtyIds.size}` : 'Все изменения сохранены'}</span><button className="primary-button" onClick={() => saveReports()} disabled={busy || !dirtyIds.size}><Save size={16} />{busy ? 'Сохраняем…' : 'Сохранить группу'}</button></div>}
+
+      {selected && <section className="report-editor">
+        <header><div><p className="eyebrow">ОТЧЁТ РЕБЁНКА</p><h2>{selected.studentName}</h2><span>{selected.groupName} · {period.label}</span></div><span className={`report-status ${selected.status}`}>{statusLabels[selected.status]}</span></header>
+        <div className="report-stat-grid"><article><span>Посещения</span><strong>{selected.stats.attended} из {selected.stats.scheduled}</strong></article><article><span>Домашние работы</span><strong>{selected.stats.homeworkDone} из {selected.stats.homeworkAssigned}</strong></article><article><span>Посещаемость</span><strong>{selected.stats.scheduled ? Math.round(selected.stats.attended / selected.stats.scheduled * 100) : 0}%</strong></article></div>
+        <label>Комментарий преподавателя (необязательно)<textarea value={selected.teacherComment} onChange={event => updateReport(selected.id, { teacherComment: event.target.value })} placeholder="Главные успехи или важное наблюдение" disabled={!selectedEditable} /></label>
+        <div className="report-admin-fields">
+          <div><h3>Контрольная работа</h3><span>{canManage ? 'Заполняет администратор' : 'После проверки администратором'}</span></div>
+          <div className="report-score"><label>Баллы<input type="number" min="0" value={selected.controlEarned ?? ''} onChange={event => updateReport(selected.id, { controlEarned: event.target.value === '' ? null : Number(event.target.value) })} placeholder="8" disabled={!canManage} /></label><b>/</b><label>Максимум<input type="number" min="1" value={selected.controlMax ?? ''} onChange={event => updateReport(selected.id, { controlMax: event.target.value === '' ? null : Number(event.target.value) })} placeholder="10" disabled={!canManage} /></label></div>
+          <label>Ошибки или сложности<textarea value={selected.controlNotes} onChange={event => updateReport(selected.id, { controlNotes: event.target.value })} placeholder="Например: грамматические ошибки в Present Simple" disabled={!canManage} /></label>
+          <label>Рекомендация<textarea value={selected.recommendation} onChange={event => updateReport(selected.id, { recommendation: event.target.value })} placeholder="Например: повторить вопросы и отрицания в Present Simple" disabled={!canManage} /></label>
+        </div>
+        <div className="report-preview"><div><FileText size={18} /><h3>Готовый текст для родителя</h3></div><p>{selected.generatedText}</p></div>
+        {!selectedComplete && <div className="report-warning">Преподавателю нужно заполнить все шесть оценок перед публикацией.</div>}
+        {!selectedControlValid && <div className="report-warning">Проверьте баллы контрольной: результат не может превышать максимальный балл.</div>}
+        {!readOnly && <footer>{selectedEditable && <button className="ghost-button" onClick={() => saveReports([selected])} disabled={busy}><Save size={16} />Сохранить</button>}{!canManage && selected.status !== 'published' && <button className="primary-button" onClick={() => markReady(selected)} disabled={busy || !selectedComplete}><CheckCircle2 size={16} />Передать на проверку</button>}{canManage && <button className="primary-button" onClick={() => publish(selected)} disabled={busy || !selectedComplete || !selectedControlValid}><Send size={16} />Опубликовать родителю</button>}</footer>}
+      </section>}
+    </>}
+    {notice && <div className="success-note reports-notice">{notice}</div>}
+  </section>;
+}

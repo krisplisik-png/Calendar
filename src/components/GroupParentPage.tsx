@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { DateTime } from 'luxon';
-import { getPublicLessonFeedback, subscribeToPublicGroupLessons } from '../data/firestore';
+import { getPublicLessonFeedback, subscribeToPublicGroupLessons, subscribeToPublicParentReports } from '../data/firestore';
 import { expandLessonOccurrences } from '../domain/recurrence';
 import { summarizeHomeworkResults } from '../domain/lessonProgress';
-import type { Lesson, PublicGroupLesson } from '../types';
+import type { Lesson, PublicGroupLesson, PublicParentReport } from '../types';
+import { ParentFeedbackReports } from './ParentFeedbackReports';
 
 interface SelectedGroupLesson {
   lesson: PublicGroupLesson;
@@ -45,6 +46,7 @@ export function GroupParentPage({ groupId, studentId, studentName, groupName }: 
   const [feedbackByOccurrence, setFeedbackByOccurrence] = useState<Record<string, PublicLessonFeedback>>({});
   const [feedbackLoading, setFeedbackLoading] = useState(false);
   const [summaryLoading, setSummaryLoading] = useState(false);
+  const [reports, setReports] = useState<PublicParentReport[]>([]);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -58,6 +60,11 @@ export function GroupParentPage({ groupId, studentId, studentName, groupName }: 
       setError(loadError.message);
     });
   }, [groupId]);
+
+  useEffect(() => {
+    if (!studentId) { setReports([]); return; }
+    return subscribeToPublicParentReports(groupId, studentId, setReports, () => setReports([]));
+  }, [groupId, studentId]);
 
   const occurrences = useMemo(() => (lessons ?? []).flatMap(lesson =>
     expandLessonOccurrences(lesson as unknown as Lesson).map(item => ({ lesson, occurrenceDate: item.occurrenceDate })),
@@ -102,6 +109,7 @@ export function GroupParentPage({ groupId, studentId, studentName, groupName }: 
   if (lessons === undefined) return <main className="parent-state">Загружаем расписание группы…</main>;
   return <main className="parent-page">
     <header className="parent-header"><div><p className="eyebrow">PEAKWAY</p><h1>Расписание {studentName}</h1><p>{displayedGroupName}</p></div></header>
+    <ParentFeedbackReports reports={reports} />
     <section className="parent-calendar-card">
       <div className="parent-month-nav"><button onClick={() => setMonth(cursor.minus({ months: 1 }).toFormat('yyyy-MM'))}><ChevronLeft /></button><button onClick={() => setMonth(DateTime.now().setZone('Asia/Yekaterinburg').toFormat('yyyy-MM'))}>Сегодня</button><h2>{cursor.setLocale('ru').toFormat('LLLL yyyy')}</h2><button onClick={() => setMonth(cursor.plus({ months: 1 }).toFormat('yyyy-MM'))}><ChevronRight /></button></div>
       <div className="parent-weekdays">{['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map(day => <span key={day}>{day}</span>)}</div>
