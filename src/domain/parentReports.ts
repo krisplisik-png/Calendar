@@ -131,6 +131,29 @@ export const goGetterOneSemesterQuestions: ReportQuestion[] = [
   },
 ];
 
+export const goGetterOneLaterQuestions: ReportQuestion[] = [
+  {
+    key: 'gg1LaterUnit5',
+    shortLabel: 'Что я умею',
+    label: 'Unit 5 «Things I can do»: может ли ребёнок рассказать, что умеет и не умеет делать, задать вопрос с can и дать краткий ответ, используя глаголы действия и сочетания с ride?',
+  },
+  {
+    key: 'gg1LaterUnit6',
+    shortLabel: 'Мой день',
+    label: 'Unit 6 «My day»: может ли ребёнок рассказать о повседневных делах и своём выходном, назвать дни недели и месяцы, используя Present Simple и наречия частотности?',
+  },
+  {
+    key: 'gg1LaterUnit7',
+    shortLabel: 'Животные',
+    label: 'Unit 7 «Animals»: может ли ребёнок описать диких и домашних животных и динозавров, задать вопросы и построить отрицания и краткие ответы в Present Simple?',
+  },
+  {
+    key: 'gg1LaterUnit8',
+    shortLabel: 'Мне это нравится',
+    label: 'Unit 8 «Мне это нравится!»: может ли ребёнок рассказать о спорте, временах года, погоде и здоровом образе жизни, используя like, love, hate + noun/-ing, объектные местоимения и вопросительные слова?',
+  },
+];
+
 export const goGetterTwoSemesterQuestions: ReportQuestion[] = [
   {
     key: 'gg2Unit0',
@@ -235,6 +258,7 @@ const ff1SemesterOneTemplate: ReportTemplate = { id: 'ff1-semester1', label: 'Fa
 const ff2SemesterOneTemplate: ReportTemplate = { id: 'ff2-semester1', label: 'Family and Friends 2 · первое полугодие · Units 1–6', questions: ff2SemesterOneQuestions };
 const familyFriendsStarterTemplate: ReportTemplate = { id: 'ff-starter-4months', label: 'Family and Friends Starter · результаты за 4 месяца', questions: familyFriendsStarterQuestions };
 const goGetterOneSemesterTemplate: ReportTemplate = { id: 'go-getter1-semester1', label: 'Go Getter 1 · первое полугодие · Units 0–4', questions: goGetterOneSemesterQuestions };
+const goGetterOneLaterTemplate: ReportTemplate = { id: 'go-getter1-units5-8', label: 'Go Getter 1 · первое полугодие · Units 5–8', questions: goGetterOneLaterQuestions };
 const goGetterTwoSemesterTemplate: ReportTemplate = { id: 'go-getter2-semester1', label: 'Go Getter 2 · первое полугодие · Units 0–4', questions: goGetterTwoSemesterQuestions };
 const prepareTwoSemesterTemplate: ReportTemplate = { id: 'prepare2-semester1', label: 'Prepare 2 · первое полугодие · Get started и Units 1–6', questions: prepareTwoSemesterQuestions };
 
@@ -247,11 +271,19 @@ export const reportRatingLabels: Record<ReportRating, string> = {
 };
 
 const normalizeCourseMarker = (value: string) => value.toLocaleLowerCase('ru').replaceAll('ё', 'е').replace(/[.,;–—-]+/g, ' ').replace(/\s+/g, ' ').trim();
+const weekdayMarkers: Record<number, string> = { 1: 'пн', 2: 'вт', 3: 'ср', 4: 'чт', 5: 'пт', 6: 'сб', 7: 'вс' };
+
+function lessonScheduleMarker(lesson: Lesson): string {
+  const weekdays = lesson.recurrenceWeekdays?.length
+    ? [...new Set(lesson.recurrenceWeekdays)].sort((left, right) => left - right)
+    : [DateTime.fromISO(lesson.date).weekday];
+  return `${weekdays.map(day => weekdayMarkers[day]).filter(Boolean).join(' ')} ${lesson.startTime}`.trim();
+}
 
 export function reportTemplateForGroup(group: Group | undefined, lessons: Lesson[], periodId: string): ReportTemplate {
   if (!group || !periodId.endsWith('-midyear')) return generalTemplate;
   const groupLessons = lessons.filter(lesson => lesson.groupId === group.id);
-  const marker = normalizeCourseMarker([group.name, group.course, group.level, ...groupLessons.flatMap(lesson => [lesson.course, lesson.unit])].filter(Boolean).join(' '));
+  const marker = normalizeCourseMarker([group.name, group.course, group.level, ...groupLessons.flatMap(lesson => [lesson.course, lesson.unit, lessonScheduleMarker(lesson)])].filter(Boolean).join(' '));
   const familyFriendsStarterCourse = marker.includes('family and friends starter') || marker.includes('family & friends starter') || marker.includes('ff starter') || /(^| )ffs($| )/.test(marker);
   const familyFriendsStarterSchedules = ['ср пт 15:00', 'сб 12:30', 'суббота 12:30', 'субботам 12:30'];
   if (familyFriendsStarterCourse && familyFriendsStarterSchedules.some(schedule => marker.includes(schedule))) return familyFriendsStarterTemplate;
@@ -261,6 +293,10 @@ export function reportTemplateForGroup(group: Group | undefined, lessons: Lesson
   const goGetterTwoSchedules = ['пн чт 16:00', 'ср пт 16:00'];
   if (goGetterTwoCourse && goGetterTwoSchedules.some(schedule => marker.includes(schedule))) return goGetterTwoSemesterTemplate;
   const goGetterOneCourse = marker.includes('go getter 1') || marker.includes('gogetter 1') || /(^| )gg ?1($| )/.test(marker);
+  const goGetterOneLaterSchedule = marker.includes('пн чт 18:50')
+    || marker.includes('сб 11:30')
+    || (marker.includes('пн чт 14:00') && marker.includes('алина'));
+  if (goGetterOneCourse && goGetterOneLaterSchedule) return goGetterOneLaterTemplate;
   const goGetterOneSchedules = ['пн чт 15:00', 'пн чт 17:00', 'пн чт 18:10'];
   if (goGetterOneCourse && goGetterOneSchedules.some(schedule => marker.includes(schedule))) return goGetterOneSemesterTemplate;
   const ff2Course = marker.includes('ff2') || marker.includes('family and friends 2') || marker.includes('family & friends 2');
@@ -277,6 +313,7 @@ export function reportQuestionsForTemplate(templateId?: ReportTemplateId): Repor
   if (templateId === 'ff1-semester1') return ff1SemesterOneQuestions;
   if (templateId === 'ff2-semester1') return ff2SemesterOneQuestions;
   if (templateId === 'go-getter1-semester1') return goGetterOneSemesterQuestions;
+  if (templateId === 'go-getter1-units5-8') return goGetterOneLaterQuestions;
   if (templateId === 'go-getter2-semester1') return goGetterTwoSemesterQuestions;
   return reportQuestions;
 }
@@ -566,6 +603,30 @@ const phrases: Record<ReportQuestionKey, Partial<Record<ReportRating, string>>> 
     good: 'Хорошо знает лексику по темам «Лицо», «Волосы» и «Части тела». В основном правильно использует have got, множественное число и притяжательные прилагательные; письменный текст делит на понятные части.',
     developing: 'Постепенно учится описывать внешность и персонажей. В формах have got, множественном числе, притяжательных прилагательных и построении письменного текста иногда требуется подсказка.',
     attention: 'Стоит повторить лексику по внешности и частям тела, все формы have got, множественное число, притяжательные прилагательные и деление текста на абзацы.',
+  },
+  gg1LaterUnit5: {
+    excellent: 'Уверенно рассказывает, что умеет и не умеет делать, правильно строит утверждения, отрицания и вопросы с can и даёт краткие ответы. Хорошо знает глаголы действия и сочетания с ride.',
+    good: 'Хорошо использует глаголы действия и может рассказать о своих умениях. В большинстве заданий правильно строит формы с can и употребляет сочетания с ride.',
+    developing: 'Постепенно учится говорить о своих умениях. В отрицаниях, вопросах и кратких ответах с can и сочетаниях с ride иногда требуется подсказка.',
+    attention: 'Стоит повторить глаголы действия, сочетания с ride, а также утверждения, отрицания, вопросы и краткие ответы с can.',
+  },
+  gg1LaterUnit6: {
+    excellent: 'Уверенно рассказывает о повседневных делах и своём выходном, правильно использует Present Simple и наречия частотности, хорошо знает дни недели и месяцы.',
+    good: 'Хорошо знает лексику повседневных дел, дни недели и месяцы. В основном правильно строит утвердительные предложения в Present Simple и использует наречия частотности.',
+    developing: 'Постепенно учится рассказывать о своём дне и выходном. В формах Present Simple и расположении наречий частотности иногда нужна помощь.',
+    attention: 'Рекомендуется повторить повседневные дела, дни недели, месяцы, утвердительную форму Present Simple и наречия частотности.',
+  },
+  gg1LaterUnit7: {
+    excellent: 'Уверенно описывает диких и домашних животных и динозавров, использует подходящие прилагательные и правильно строит отрицания, вопросы и краткие ответы в Present Simple.',
+    good: 'Хорошо знает лексику по теме животных и может составить понятное описание. Вопросы, отрицания и краткие ответы в Present Simple в основном строит правильно.',
+    developing: 'Лексика по теме диких и домашних животных и динозавров постепенно закрепляется. При описании животных и построении вопросов и отрицаний в Present Simple иногда требуется подсказка.',
+    attention: 'Стоит повторить названия диких и домашних животных, прилагательные и формы вопросов, отрицаний и кратких ответов в Present Simple.',
+  },
+  gg1LaterUnit8: {
+    excellent: 'Уверенно рассказывает о спорте, временах года, погоде и здоровом образе жизни. Правильно использует like, love, hate + noun/-ing, объектные местоимения и вопросительные слова.',
+    good: 'Хорошо выражает свои предпочтения и использует лексику спорта, времён года и погоды. Конструкции like/love/hate + noun/-ing и объектные местоимения в основном усвоены.',
+    developing: 'Постепенно учится говорить о предпочтениях и образе жизни. При выборе формы после like, love, hate, объектных местоимений и вопросительных слов иногда нужна помощь.',
+    attention: 'Рекомендуется повторить спорт, времена года, погоду, конструкции like, love, hate + noun/-ing, объектные местоимения и вопросительные слова.',
   },
   gg2Unit0: {
     excellent: 'Уверенно использует лексику по странам, национальностям, месяцам, действиям, дому и одежде. Правильно применяет to be, have got и there is/there are и хорошо сочетает прилагательные с изученными конструкциями.',

@@ -195,6 +195,37 @@ describe('parent reports', () => {
     expect(text).toContain('не включались в оценивание');
   });
 
+  it('uses Go Getter 1 Units 5–8 for Alina at 14:00, the 18:50 group and the Saturday 11:30 pair', () => {
+    const alina: Group = {
+      id: 'alina', schoolId: 'peakway', name: 'Мохамед Осман Алина', kind: 'individual', course: 'Go Getter 1', color: '#fff', studentIds: [], createdAt: stamp, updatedAt: stamp,
+    };
+    const alinaLesson: Lesson = {
+      id: 'alina-lesson', schoolId: 'peakway', groupId: alina.id, date: '2026-09-07', startTime: '14:00', endTime: '15:00', course: 'Go Getter 1', recurrenceWeekdays: [1, 4], recurrenceUntil: '2026-12-31', createdAt: stamp, updatedAt: stamp,
+    };
+    const selected: Group[] = [
+      { id: 'gg1-1850', schoolId: 'peakway', name: 'Пн Чт 18:50', kind: 'group', course: 'Go Getter 1', color: '#fff', studentIds: [], createdAt: stamp, updatedAt: stamp },
+      { id: 'gg1-pair', schoolId: 'peakway', name: 'Иванов Иван и Петров Пётр', kind: 'pair', course: 'Go Getter 1', level: 'Сб 11:30', color: '#fff', studentIds: [], createdAt: stamp, updatedAt: stamp },
+    ];
+    expect(reportTemplateForGroup(alina, [alinaLesson], period.id).id).toBe('go-getter1-units5-8');
+    selected.forEach(group => expect(reportTemplateForGroup(group, [], period.id).id).toBe('go-getter1-units5-8'));
+
+    const otherIndividual: Group = { ...alina, id: 'other-child', name: 'Другой ученик' };
+    const otherLesson: Lesson = { ...alinaLesson, id: 'other-lesson', groupId: otherIndividual.id };
+    expect(reportTemplateForGroup(otherIndividual, [otherLesson], period.id).id).toBe('general');
+  });
+
+  it('builds a detailed Go Getter 1 report for Units 5–8', () => {
+    const text = generateParentReportText({
+      studentName: 'Мохамед Осман Алина', templateId: 'go-getter1-units5-8',
+      stats: { scheduled: 20, attended: 18, homeworkAssigned: 14, homeworkDone: 12, countedFrom: '2026-09-01' },
+      answers: { gg1LaterUnit5: 'excellent', gg1LaterUnit6: 'good', gg1LaterUnit7: 'developing', gg1LaterUnit8: 'attention' },
+    });
+    expect(text).toContain('вопросы с can');
+    expect(text).toContain('наречия частотности');
+    expect(text).toContain('диких и домашних животных');
+    expect(text).toContain('like, love, hate + noun/-ing');
+  });
+
   it('uses Go Getter 2 only for the two listed 16:00 schedules', () => {
     for (const name of ['GG2 Пн Чт 16:00', 'GG2 Ср Пт 16:00']) {
       const group: Group = {
