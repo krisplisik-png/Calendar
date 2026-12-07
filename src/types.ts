@@ -100,8 +100,9 @@ export interface ParentAccess {
 export type ReportRating = 'excellent' | 'good' | 'developing' | 'attention' | 'notStudied';
 export type ReportQuestionKey =
   | 'participation' | 'material' | 'speaking' | 'readingWriting' | 'independence' | 'progress'
-  | 'ff1Unit1' | 'ff1Unit2' | 'ff1Unit3' | 'ff1Unit4' | 'ff1Unit5' | 'ff1Unit6';
-export type ReportTemplateId = 'general' | 'ff1-semester1';
+  | 'ff1Unit1' | 'ff1Unit2' | 'ff1Unit3' | 'ff1Unit4' | 'ff1Unit5' | 'ff1Unit6'
+  | 'ff2Unit1' | 'ff2Unit2' | 'ff2Unit3' | 'ff2Unit4' | 'ff2Unit5' | 'ff2Unit6';
+export type ReportTemplateId = 'general' | 'ff1-semester1' | 'ff2-semester1';
 export type ParentReportStatus = 'draft' | 'ready' | 'published';
 
 export interface ParentReportStats {

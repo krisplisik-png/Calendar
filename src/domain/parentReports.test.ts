@@ -77,4 +77,26 @@ describe('parent reports', () => {
     expect(text).toContain('Профессии');
     expect(text).toContain('не включались в оценивание');
   });
+
+  it('uses the FF2 semester template for all three selected schedule groups', () => {
+    for (const name of ['Пн Чт 9:30', 'Ср Пт 9:30', 'Ср Пт 11:50']) {
+      const group: Group = {
+        id: name, schoolId: 'peakway', name, color: '#fff', studentIds: [], createdAt: stamp, updatedAt: stamp,
+      };
+      expect(reportTemplateForGroup(group, [], period.id).id).toBe('ff2-semester1');
+    }
+  });
+
+  it('builds a detailed FF2 report from vocabulary, grammar and reading skills', () => {
+    const text = generateParentReportText({
+      studentName: 'Иванов Иван', templateId: 'ff2-semester1',
+      stats: { scheduled: 12, attended: 11, homeworkAssigned: 8, homeworkDone: 7, countedFrom: '2026-09-01' },
+      answers: { ff2Unit1: 'good', ff2Unit2: 'excellent', ff2Unit3: 'developing', ff2Unit4: 'good', ff2Unit5: 'attention', ff2Unit6: 'notStudied' },
+    });
+    expect(text).toContain('This/That');
+    expect(text).toContain('am, is, are');
+    expect(text).toContain('can/can’t');
+    expect(text).toContain('What/When have we got');
+    expect(text).toContain('не включались в оценивание');
+  });
 });

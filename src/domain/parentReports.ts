@@ -70,8 +70,42 @@ export const ff1SemesterOneQuestions: ReportQuestion[] = [
   },
 ];
 
+export const ff2SemesterOneQuestions: ReportQuestion[] = [
+  {
+    key: 'ff2Unit1',
+    shortLabel: 'Welcome и школа',
+    label: 'Welcome back и Unit 1 «Our new things»: числа 1–20, семья, цвета, игрушки и дни недели; I’ve got…; новые школьные принадлежности; This/That is…, These/Those are…; повторение алфавита.',
+  },
+  {
+    key: 'ff2Unit2',
+    shortLabel: 'Чувства',
+    label: 'Unit 2 «They’re happy now!»: слова для описания чувств и состояний; формы глагола to be — am/is/are; чтение буквосочетаний ch, sh, th.',
+  },
+  {
+    key: 'ff2Unit3',
+    shortLabel: 'Я умею',
+    label: 'Unit 3 «I can ride a bike!»: активности на улице; can/can’t в утверждениях, вопросах и ответах; предлоги места; чтение коротких гласных a, e, i, o, u.',
+  },
+  {
+    key: 'ff2Unit4',
+    shortLabel: 'Еда',
+    label: 'Unit 4 «Have you got a milkshake?»: еда и числа 20–100; have/has got в вопросах и ответах; чтение буквосочетаний gr, br, fr.',
+  },
+  {
+    key: 'ff2Unit5',
+    shortLabel: 'Школьные предметы',
+    label: 'Unit 5 «We’ve got English!»: школьные предметы и помещения школы; вопросы What/When have we got…?; формы our/their; чтение буквосочетаний dr, tr, cr.',
+  },
+  {
+    key: 'ff2Unit6',
+    shortLabel: 'После школы',
+    label: 'Unit 6 «Let’s play after school!»: занятия после школы; дни недели и выражения every/on; утвердительные и отрицательные предложения в Present Simple; чтение буквосочетаний fl, pl, bl.',
+  },
+];
+
 const generalTemplate: ReportTemplate = { id: 'general', label: 'Общая оценка прогресса', questions: reportQuestions };
 const ff1SemesterOneTemplate: ReportTemplate = { id: 'ff1-semester1', label: 'Family and Friends 1 · первое полугодие · Units 1–6', questions: ff1SemesterOneQuestions };
+const ff2SemesterOneTemplate: ReportTemplate = { id: 'ff2-semester1', label: 'Family and Friends 2 · первое полугодие · Units 1–6', questions: ff2SemesterOneQuestions };
 
 export const reportRatingLabels: Record<ReportRating, string> = {
   excellent: 'Отлично',
@@ -87,14 +121,18 @@ export function reportTemplateForGroup(group: Group | undefined, lessons: Lesson
   if (!group || !periodId.endsWith('-midyear')) return generalTemplate;
   const groupLessons = lessons.filter(lesson => lesson.groupId === group.id);
   const marker = normalizeCourseMarker([group.name, group.course, group.level, ...groupLessons.flatMap(lesson => [lesson.course, lesson.unit])].filter(Boolean).join(' '));
+  const ff2Course = marker.includes('ff2') || marker.includes('family and friends 2') || marker.includes('family & friends 2');
+  const ff2Schedules = ['пн чт 9:30', 'ср пт 9:30', 'ср пт 11:50'];
+  if (ff2Course || ff2Schedules.some(schedule => marker.includes(schedule))) return ff2SemesterOneTemplate;
   const ff1Course = marker.includes('ff1') || marker.includes('family and friends 1') || marker.includes('family & friends 1');
   const ff1Schedules = ['пн чт 10:30', 'пн чт 11:00', 'ср пт 10:40'];
-  const selectedSchedule = ff1Schedules.some(schedule => marker.includes(schedule));
-  return ff1Course || selectedSchedule ? ff1SemesterOneTemplate : generalTemplate;
+  return ff1Course || ff1Schedules.some(schedule => marker.includes(schedule)) ? ff1SemesterOneTemplate : generalTemplate;
 }
 
 export function reportQuestionsForTemplate(templateId?: ReportTemplateId): ReportQuestion[] {
-  return templateId === 'ff1-semester1' ? ff1SemesterOneQuestions : reportQuestions;
+  if (templateId === 'ff1-semester1') return ff1SemesterOneQuestions;
+  if (templateId === 'ff2-semester1') return ff2SemesterOneQuestions;
+  return reportQuestions;
 }
 
 const normalizeName = (value: string) => value.trim().replace(/\s+/g, ' ').toLocaleLowerCase('ru').replaceAll('ё', 'е');
@@ -238,6 +276,42 @@ const phrases: Record<ReportQuestionKey, Partial<Record<ReportRating, string>>> 
     good: 'Хорошо знает лексику по теме «Моя семья» и в основном правильно использует притяжательный падеж. Звуки v–z усвоены.',
     developing: 'Постепенно осваивает названия членов семьи и притяжательный падеж. В построении фраз и произношении звуков v–z иногда требуется подсказка.',
     attention: 'Стоит повторить названия членов семьи, конструкции с притяжательным падежом и звуки v–z.',
+  },
+  ff2Unit1: {
+    excellent: 'Уверенно использует лексику вводного раздела и темы «Our new things»: считает до 20, называет цвета, игрушки, дни недели и новые школьные принадлежности. Правильно употребляет I’ve got…, This/That is… и These/Those are…, хорошо знает английский алфавит.',
+    good: 'Хорошо помнит числа 1–20, основную лексику и школьные принадлежности. В большинстве заданий правильно использует I’ve got…, This/That и These/Those; алфавит усвоен.',
+    developing: 'Постепенно закрепляет числа, дни недели и школьную лексику. При выборе This/That, These/Those и построении фраз с I’ve got… иногда требуется подсказка; продолжается повторение алфавита.',
+    attention: 'Стоит повторить числа 1–20, дни недели, цвета и школьные принадлежности. Дополнительной практики требуют I’ve got…, различие This/That и These/Those, а также алфавит.',
+  },
+  ff2Unit2: {
+    excellent: 'Уверенно описывает чувства и состояния, правильно выбирает формы глагола to be — am, is, are. Хорошо читает слова с буквосочетаниями ch, sh и th.',
+    good: 'Хорошо знает слова по теме «Чувства» и в основном правильно использует am/is/are. Буквосочетания ch, sh и th читает достаточно уверенно.',
+    developing: 'Лексика по теме «Чувства» постепенно закрепляется. При выборе am, is или are и чтении ch, sh, th иногда нужна подсказка.',
+    attention: 'Рекомендуется повторить названия чувств и состояний, формы am/is/are и чтение буквосочетаний ch, sh, th.',
+  },
+  ff2Unit3: {
+    excellent: 'Уверенно рассказывает об активностях и правильно использует can/can’t в утверждениях, вопросах и ответах. Хорошо понимает предлоги места и читает слова с короткими гласными a, e, i, o, u.',
+    good: 'Хорошо знает лексику по теме активностей, в основном правильно строит фразы с can/can’t и использует предлоги места. Короткие гласные читает уверенно.',
+    developing: 'Постепенно осваивает конструкции с can/can’t и предлоги места. При ответах на вопросы и чтении коротких гласных иногда требуется подсказка.',
+    attention: 'Стоит повторить лексику по активностям, вопросы и ответы с can/can’t, предлоги места и чтение коротких гласных a, e, i, o, u.',
+  },
+  ff2Unit4: {
+    excellent: 'Уверенно называет продукты и считает десятками до 100. Правильно использует have/has got в вопросах и ответах и хорошо читает слова с буквосочетаниями gr, br, fr.',
+    good: 'Хорошо знает лексику по теме «Еда» и числа 20–100. В большинстве заданий правильно использует have/has got; сочетания gr, br, fr читает достаточно уверенно.',
+    developing: 'Лексика по теме «Еда» и числа 20–100 постепенно закрепляются. В вопросах с have/has got и чтении gr, br, fr иногда нужна подсказка.',
+    attention: 'Рекомендуется повторить названия продуктов, числа 20–100, вопросы и ответы с have/has got, а также буквосочетания gr, br, fr.',
+  },
+  ff2Unit5: {
+    excellent: 'Уверенно называет школьные предметы и помещения школы, задаёт вопросы What/When have we got…? и отвечает на них. Правильно использует our/their и хорошо читает сочетания dr, tr, cr.',
+    good: 'Хорошо знает школьные предметы и в основном правильно строит вопросы о расписании. Формы our/their и буквосочетания dr, tr, cr усвоены.',
+    developing: 'Постепенно закрепляет названия школьных предметов и вопросы What/When have we got…?. При выборе our/their и чтении dr, tr, cr иногда требуется помощь.',
+    attention: 'Стоит повторить школьные предметы и помещения, вопросы What/When have we got…?, различие our/their и чтение буквосочетаний dr, tr, cr.',
+  },
+  ff2Unit6: {
+    excellent: 'Уверенно рассказывает о занятиях после школы, правильно связывает их с днями недели и использует утвердительные и отрицательные предложения в Present Simple. Хорошо читает сочетания fl, pl, bl.',
+    good: 'Хорошо знает лексику по теме «После школы» и в основном правильно использует дни недели и отрицание в Present Simple. Буквосочетания fl, pl, bl усвоены.',
+    developing: 'Постепенно учится рассказывать о занятиях после школы и связывать их с днями недели. В отрицательных предложениях и чтении fl, pl, bl иногда нужна подсказка.',
+    attention: 'Рекомендуется повторить занятия после школы, выражения с днями недели, утвердительные и отрицательные предложения в Present Simple и сочетания fl, pl, bl.',
   },
 };
 
