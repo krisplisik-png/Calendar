@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, FileText, Save, Send } from 'lucide-react';
+import { CheckCircle2, FileText, Save, Send, Undo2 } from 'lucide-react';
 import { DateTime } from 'luxon';
 import type { Group, Lesson, ParentReport, ParentReportStatus, ReportQuestionKey, ReportRating, SchoolUser, Student, UserProfile } from '../types';
 import {
@@ -12,7 +12,7 @@ const normalizeName = (value: string) => value.trim().replace(/\s+/g, ' ').toLoc
 const reportDate = (value?: string) => value ? DateTime.fromISO(value).setLocale('ru').toFormat('d MMMM yyyy') : '';
 const commonTeacherQuestionKeys = new Set<ReportQuestionKey>(['participation', 'independence', 'progress']);
 
-export function ParentReportsPage({ profile, currentUserId, groups, lessons, students, teachers, reports, onSave, onPublish, onError }: {
+export function ParentReportsPage({ profile, currentUserId, groups, lessons, students, teachers, reports, onSave, onPublish, onUnpublish, onError }: {
   profile: UserProfile;
   currentUserId: string;
   groups: Group[];
@@ -22,6 +22,7 @@ export function ParentReportsPage({ profile, currentUserId, groups, lessons, stu
   reports: ParentReport[];
   onSave: (report: ParentReport) => Promise<void>;
   onPublish: (report: ParentReport, teacherName: string) => Promise<void>;
+  onUnpublish: (report: ParentReport) => Promise<void>;
   onError: (message: string) => void;
 }) {
   const canManage = ['owner', 'admin'].includes(profile.role);
@@ -137,6 +138,19 @@ export function ParentReportsPage({ profile, currentUserId, groups, lessons, stu
     finally { setBusy(false); }
   }
 
+  async function unpublish(report: ParentReport) {
+    if (!window.confirm(`Отменить публикацию отчёта для ${report.studentName}? Родитель перестанет видеть этот отчёт, но заполненные данные сохранятся.`)) return;
+    const updated = { ...report, status: 'ready' as const, publishedAt: undefined };
+    setBusy(true); setNotice('');
+    try {
+      await onUnpublish(report);
+      setDrafts(current => ({ ...current, [report.id]: updated }));
+      setDirtyIds(current => { const next = new Set(current); next.delete(report.id); return next; });
+      setNotice(`Публикация отчёта для ${report.studentName} отменена. Отчёт снова готов к проверке.`);
+    } catch (error) { onError(error instanceof Error ? error.message : String(error)); }
+    finally { setBusy(false); }
+  }
+
   const selectedComplete = selected ? questions.every(question => Boolean(selected.answers[question.key])) : false;
   const selectedEditable = selected ? !readOnly && (canManage || selected.status !== 'published') : false;
   const selectedControlValid = selected
@@ -178,7 +192,7 @@ export function ParentReportsPage({ profile, currentUserId, groups, lessons, stu
         <div className="report-preview"><div><FileText size={18} /><h3>Готовый текст для родителя</h3></div><p>{selected.generatedText}</p></div>
         {!selectedComplete && <div className="report-warning">Преподавателю нужно заполнить все оценки по разделам ({questions.length}) перед публикацией.</div>}
         {!selectedControlValid && <div className="report-warning">Проверьте баллы контрольной: результат не может превышать максимальный балл.</div>}
-        {!readOnly && <footer>{selectedEditable && <button className="ghost-button" onClick={() => saveReports([selected])} disabled={busy}><Save size={16} />Сохранить</button>}{!canManage && selected.status !== 'published' && <button className="primary-button" onClick={() => markReady(selected)} disabled={busy || !selectedComplete}><CheckCircle2 size={16} />Передать на проверку</button>}{canManage && <button className="primary-button" onClick={() => publish(selected)} disabled={busy || !selectedComplete || !selectedControlValid}><Send size={16} />Опубликовать родителю</button>}</footer>}
+        {!readOnly && <footer>{selectedEditable && <button className="ghost-button" onClick={() => saveReports([selected])} disabled={busy}><Save size={16} />Сохранить</button>}{!canManage && selected.status !== 'published' && <button className="primary-button" onClick={() => markReady(selected)} disabled={busy || !selectedComplete}><CheckCircle2 size={16} />Передать на проверку</button>}{canManage && selected.status !== 'published' && <button className="primary-button" onClick={() => publish(selected)} disabled={busy || !selectedComplete || !selectedControlValid}><Send size={16} />Опубликовать родителю</button>}{canManage && selected.status === 'published' && <button className="ghost-button" onClick={() => unpublish(selected)} disabled={busy}><Undo2 size={16} />Отменить публикацию</button>}</footer>}
       </section>}
     </>}
     {notice && <div className="success-note reports-notice">{notice}</div>}

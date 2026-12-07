@@ -280,6 +280,29 @@ export async function publishParentReport(report: ParentReport, teacherName: str
   await batch.commit();
 }
 
+export async function unpublishParentReport(report: ParentReport) {
+  const publicReferences = [
+    doc(db, 'publicParentReports', `${report.groupId}__${report.studentId}`),
+    ...(report.canonicalStudentId ? [doc(db, 'publicParentReports', `student__${report.canonicalStudentId}`)] : []),
+  ];
+  const publicSnapshots = await Promise.all(publicReferences.map(reference => getDoc(reference)));
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'parentReports', report.id), {
+    status: 'ready',
+    publishedAt: deleteField(),
+    updatedAt: serverTimestamp(),
+  }, { merge: true });
+  publicReferences.forEach((reference, index) => {
+    const snapshot = publicSnapshots[index];
+    if (!snapshot.exists()) return;
+    const previous = (snapshot.data().reports ?? []) as PublicParentReport[];
+    const reports = previous.filter(item => item.periodId !== report.periodId || item.groupId !== report.groupId);
+    if (reports.length) batch.update(reference, { reports, updatedAt: serverTimestamp() });
+    else batch.delete(reference);
+  });
+  await batch.commit();
+}
+
 export function subscribeToPublicParentReports(groupId: string, studentId: string, next: (items: PublicParentReport[]) => void, error: ErrorHandler): Unsubscribe {
   const reference = doc(db, 'publicParentReports', `${groupId}__${studentId}`);
   return onSnapshot(reference, snapshot => next(snapshot.exists() ? (snapshot.data().reports ?? []) as PublicParentReport[] : []), error);

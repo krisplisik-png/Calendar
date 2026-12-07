@@ -26,7 +26,7 @@ import { GroupParentPage } from './components/GroupParentPage';
 import { GroupsExportDialog } from './components/GroupsExportDialog';
 import { ParentReportsPage } from './components/ParentReportsPage';
 import { attachStudentToGroups, createStudent, disableParentLink, rebuildParentView, rebuildParentViewsForSchool, renameParentStudent, repairParentViewRootsForSchool, replaceGroupStudentMembership, subscribeToParentAccess, subscribeToStudents, updateScheduledStudentName } from './data/firestore';
-import { publishParentReport, saveParentReport, subscribeToParentReports } from './data/firestore';
+import { publishParentReport, saveParentReport, subscribeToParentReports, unpublishParentReport } from './data/firestore';
 import type { ParentAccess, ParentReport, Student } from './types';
 
 type Zone = 'Asia/Yekaterinburg' | 'Europe/Moscow';
@@ -546,7 +546,7 @@ export function App() {
   return <div className="app-shell">
     <Sidebar profile={userProfile} groups={groups} selected={selectedGroups} onToggle={toggleGroup} onAddGroup={() => { setEditingGroup(null); setGroupDialog(true); }} onEditGroup={group => { setEditingGroup(group); setGroupDialog(true); }} onDeleteGroup={deleteGroup} activeView={activeView} onNavigate={setActiveView} canManage={canManage} canViewParents={canViewParents} onManageTeachers={() => setTeacherDialog(true)} onManageParents={() => setParentDialog(true)} onExportGroups={() => setExportDialog(true)} onLogout={logout} />
     <main className="workspace">
-      {activeView === 'payments' ? <PaymentsPage profile={profile} groups={groups} lessons={lessons} onError={setDataError} /> : activeView === 'reports' ? <ParentReportsPage profile={profile} currentUserId={firebaseUser.uid} groups={groups} lessons={lessons} students={students} teachers={teachers} reports={parentReports} onSave={saveParentReport} onPublish={publishParentReport} onError={message => setDataError(message)} /> : <>
+      {activeView === 'payments' ? <PaymentsPage profile={profile} groups={groups} lessons={lessons} onError={setDataError} /> : activeView === 'reports' ? <ParentReportsPage profile={profile} currentUserId={firebaseUser.uid} groups={groups} lessons={lessons} students={students} teachers={teachers} reports={parentReports} onSave={saveParentReport} onPublish={publishParentReport} onUnpublish={unpublishParentReport} onError={message => setDataError(message)} /> : <>
       <header className="topbar">
         <div><p className="eyebrow">КАЛЕНДАРЬ ШКОЛЫ</p><h1>Расписание</h1></div>
         {controllerMode && <span className="controller-badge">Контроль · только просмотр</span>}
