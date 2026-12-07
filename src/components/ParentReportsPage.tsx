@@ -6,6 +6,7 @@ import {
   calculateReportStats, generateParentReportText, parentReportId, reportRatingLabels, reportTemplateForGroup,
   reportStudentsForGroup, reportingPeriods,
 } from '../domain/parentReports';
+import { humanizeFirebaseError } from '../lib/errors';
 
 const statusLabels: Record<ParentReportStatus, string> = { draft: 'Черновик', ready: 'Готов к проверке', published: 'Опубликован' };
 const normalizeName = (value: string) => value.trim().replace(/\s+/g, ' ').toLocaleLowerCase('ru').replaceAll('ё', 'е');
@@ -39,6 +40,7 @@ export function ParentReportsPage({ profile, currentUserId, groups, lessons, stu
   const [dirtyIds, setDirtyIds] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [operationError, setOperationError] = useState('');
   const period = periods.find(item => item.id === periodId) ?? periods[0];
   const group = visibleGroups.find(item => item.id === groupId) ?? visibleGroups[0];
   const reportTemplate = useMemo(() => reportTemplateForGroup(group, lessons, period.id), [group, lessons, period.id]);
@@ -55,11 +57,16 @@ export function ParentReportsPage({ profile, currentUserId, groups, lessons, stu
     const next: Record<string, ParentReport> = {};
     reportStudents.forEach(student => {
       const id = parentReportId(profile.schoolId, period.id, group.id, student.id);
-      const existing = reports.find(item => item.id === id);
+      const existing = reports.find(item => item.id === id)
+        ?? reports.find(item => item.periodId === period.id && item.groupId === group.id && normalizeName(item.studentName) === normalizeName(student.fullName));
       const canonicalStudent = students.find(item => item.active !== false && item.groupIds.includes(group.id) && normalizeName(item.fullName) === normalizeName(student.fullName))
         ?? students.find(item => item.active !== false && normalizeName(item.fullName) === normalizeName(student.fullName));
       const stats = calculateReportStats(lessons, group.id, student, period);
-      const base: ParentReport = existing ? { ...existing, templateId: reportTemplate.id, ...(existing.canonicalStudentId || !canonicalStudent ? {} : { canonicalStudentId: canonicalStudent.id }), stats } : {
+      const base: ParentReport = existing ? {
+        ...existing, id, groupId: group.id, groupName: group.name, studentId: student.id, studentName: student.fullName,
+        teacherId: group.teacherId ?? existing.teacherId, templateId: reportTemplate.id,
+        ...(existing.canonicalStudentId || !canonicalStudent ? {} : { canonicalStudentId: canonicalStudent.id }), stats,
+      } : {
         id, schoolId: profile.schoolId, periodId: period.id, periodLabel: period.label, periodStart: period.start, periodEnd: period.end,
         groupId: group.id, groupName: group.name, studentId: student.id, ...(canonicalStudent ? { canonicalStudentId: canonicalStudent.id } : {}), studentName: student.fullName, teacherId: group.teacherId ?? '',
         templateId: reportTemplate.id, answers: {}, teacherComment: '', controlNotes: '', recommendation: '', stats, generatedText: '', status: 'draft',
@@ -86,6 +93,7 @@ export function ParentReportsPage({ profile, currentUserId, groups, lessons, stu
     });
     setDirtyIds(current => new Set(current).add(reportId));
     setNotice('');
+    setOperationError('');
   }
 
   function updateAnswer(reportId: string, question: ReportQuestionKey, rating: ReportRating | '') {
@@ -98,7 +106,7 @@ export function ParentReportsPage({ profile, currentUserId, groups, lessons, stu
 
   async function saveReports(items = draftList.filter(report => dirtyIds.has(report.id))) {
     if (!items.length) { setNotice('Все изменения уже сохранены.'); return; }
-    setBusy(true); setNotice('');
+    setBusy(true); setNotice(''); setOperationError('');
     try {
       await Promise.all(items.map(report => onSave(report)));
       setDirtyIds(current => {
@@ -108,46 +116,48 @@ export function ParentReportsPage({ profile, currentUserId, groups, lessons, stu
       });
       setNotice('Изменения сохранены.');
     } catch (error) {
-      onError(error instanceof Error ? error.message : String(error));
+      const message = humanizeFirebaseError(error);
+      setOperationError(message);
+      onError(message);
     } finally { setBusy(false); }
   }
 
   async function markReady(report: ParentReport) {
     const updated = { ...report, status: 'ready' as const };
     updated.generatedText = generateParentReportText(updated);
-    setBusy(true); setNotice('');
+    setBusy(true); setNotice(''); setOperationError('');
     try {
       await onSave(updated);
       setDrafts(current => ({ ...current, [report.id]: updated }));
       setDirtyIds(current => { const next = new Set(current); next.delete(report.id); return next; });
       setNotice(`Отчёт для ${report.studentName} передан администратору.`);
-    } catch (error) { onError(error instanceof Error ? error.message : String(error)); }
+    } catch (error) { const message = humanizeFirebaseError(error); setOperationError(message); onError(message); }
     finally { setBusy(false); }
   }
 
   async function publish(report: ParentReport) {
     const teacher = teachers.find(item => item.id === report.teacherId);
     const updated = { ...report, status: 'published' as const, generatedText: generateParentReportText(report) };
-    setBusy(true); setNotice('');
+    setBusy(true); setNotice(''); setOperationError('');
     try {
       await onPublish(updated, teacher?.name || teacher?.email || '');
       setDrafts(current => ({ ...current, [report.id]: updated }));
       setDirtyIds(current => { const next = new Set(current); next.delete(report.id); return next; });
       setNotice(`Отчёт для ${report.studentName} опубликован родителю.`);
-    } catch (error) { onError(error instanceof Error ? error.message : String(error)); }
+    } catch (error) { const message = humanizeFirebaseError(error); setOperationError(message); onError(message); }
     finally { setBusy(false); }
   }
 
   async function unpublish(report: ParentReport) {
     if (!window.confirm(`Отменить публикацию отчёта для ${report.studentName}? Родитель перестанет видеть этот отчёт, но заполненные данные сохранятся.`)) return;
     const updated = { ...report, status: 'ready' as const, publishedAt: undefined };
-    setBusy(true); setNotice('');
+    setBusy(true); setNotice(''); setOperationError('');
     try {
       await onUnpublish(report);
       setDrafts(current => ({ ...current, [report.id]: updated }));
       setDirtyIds(current => { const next = new Set(current); next.delete(report.id); return next; });
       setNotice(`Публикация отчёта для ${report.studentName} отменена. Отчёт снова готов к проверке.`);
-    } catch (error) { onError(error instanceof Error ? error.message : String(error)); }
+    } catch (error) { const message = humanizeFirebaseError(error); setOperationError(message); onError(message); }
     finally { setBusy(false); }
   }
 
@@ -196,5 +206,6 @@ export function ParentReportsPage({ profile, currentUserId, groups, lessons, stu
       </section>}
     </>}
     {notice && <div className="success-note reports-notice">{notice}</div>}
+    {operationError && <div className="data-error reports-notice" role="alert">{operationError}<button onClick={() => setOperationError('')} aria-label="Закрыть">×</button></div>}
   </section>;
 }

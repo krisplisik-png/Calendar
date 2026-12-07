@@ -1,5 +1,5 @@
 import {
-  addDoc, arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, getDocs, onSnapshot, query, serverTimestamp, setDoc,
+  addDoc, arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, getDocFromServer, getDocs, onSnapshot, query, serverTimestamp, setDoc,
   updateDoc, where, writeBatch, type DocumentData, type FirestoreError,
 } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -246,11 +246,27 @@ export function subscribeToParentReports(schoolId: string, next: (items: ParentR
 export async function saveParentReport(report: ParentReport) {
   const { id, updatedAt: _updatedAt, publishedAt: _publishedAt, ...content } = report;
   const reference = doc(db, 'parentReports', id);
-  return setDoc(reference, {
+  await setDoc(reference, {
     ...withoutUndefined(content),
     createdAt: report.createdAt ?? serverTimestamp(),
+    ...(report.publishedAt ? { publishedAt: report.publishedAt } : {}),
     updatedAt: serverTimestamp(),
-  }, { merge: true });
+  });
+  const savedSnapshot = await getDocFromServer(reference);
+  const saved = savedSnapshot.exists() ? savedSnapshot.data() as ParentReport : undefined;
+  const expectedAnswers = Object.entries(report.answers).sort(([left], [right]) => left.localeCompare(right));
+  const savedAnswers = Object.entries(saved?.answers ?? {}).sort(([left], [right]) => left.localeCompare(right));
+  const answersMatch = expectedAnswers.length === savedAnswers.length
+    && expectedAnswers.every(([key, value], index) => savedAnswers[index]?.[0] === key && savedAnswers[index]?.[1] === value);
+  if (!saved
+    || saved.schoolId !== report.schoolId
+    || saved.groupId !== report.groupId
+    || saved.studentId !== report.studentId
+    || saved.teacherId !== report.teacherId
+    || saved.status !== report.status
+    || !answersMatch) {
+    throw new Error('Firebase не подтвердил сохранение оценок отчёта. Не закрывайте страницу и попробуйте сохранить ещё раз.');
+  }
 }
 
 export async function publishParentReport(report: ParentReport, teacherName: string) {
