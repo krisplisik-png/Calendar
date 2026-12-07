@@ -102,8 +102,9 @@ export type ReportQuestionKey =
   | 'participation' | 'material' | 'speaking' | 'readingWriting' | 'independence' | 'progress'
   | 'ff1Unit1' | 'ff1Unit2' | 'ff1Unit3' | 'ff1Unit4' | 'ff1Unit5' | 'ff1Unit6'
   | 'ff2Unit1' | 'ff2Unit2' | 'ff2Unit3' | 'ff2Unit4' | 'ff2Unit5' | 'ff2Unit6'
-  | 'gg1Unit0' | 'gg1Unit1' | 'gg1Unit2' | 'gg1Unit3' | 'gg1Unit4';
-export type ReportTemplateId = 'general' | 'ff1-semester1' | 'ff2-semester1' | 'go-getter1-semester1';
+  | 'gg1Unit0' | 'gg1Unit1' | 'gg1Unit2' | 'gg1Unit3' | 'gg1Unit4'
+  | 'gg2Unit0' | 'gg2Unit1' | 'gg2Unit2' | 'gg2Unit3' | 'gg2Unit4';
+export type ReportTemplateId = 'general' | 'ff1-semester1' | 'ff2-semester1' | 'go-getter1-semester1' | 'go-getter2-semester1';
 export type ParentReportStatus = 'draft' | 'ready' | 'published';
 
 export interface ParentReportStats {

@@ -131,10 +131,39 @@ export const goGetterOneSemesterQuestions: ReportQuestion[] = [
   },
 ];
 
+export const goGetterTwoSemesterQuestions: ReportQuestion[] = [
+  {
+    key: 'gg2Unit0',
+    shortLabel: 'Get started',
+    label: 'Get started: страны и национальности, месяцы, глаголы действия, дом, одежда и прилагательные; повторение to be, have got, there is/there are и сочетаний to с прилагательными.',
+  },
+  {
+    key: 'gg2Unit1',
+    shortLabel: 'Одноклассники',
+    label: 'Unit 1 «Classmates»: школьные предметы, канцелярия и места в школе; Present Simple в утверждениях, отрицаниях, вопросах и кратких ответах; наречия частоты; чтение, говорение и письмо о школьном дне.',
+  },
+  {
+    key: 'gg2Unit2',
+    shortLabel: 'Веселье с едой',
+    label: 'Unit 2 «Fun with food»: еда, напитки и упаковки; исчисляемые и неисчисляемые существительные; how much/how many/a lot of; заказ еды, чтение рецептов и письмо о своём завтраке.',
+  },
+  {
+    key: 'gg2Unit3',
+    shortLabel: 'Техника для всех',
+    label: 'Unit 3 «Technology for all»: техника, чувства и прилагательные с предлогами; Present Continuous в утвердительных и отрицательных предложениях; телефонные разговоры, чтение и письмо о технике.',
+  },
+  {
+    key: 'gg2Unit4',
+    shortLabel: 'Большой мир',
+    label: 'Unit 4 «Big world»: географические объекты и описательные прилагательные; сравнительная и превосходная степени прилагательных; мировые рекорды, герои, дружба и письмо о лучшем друге.',
+  },
+];
+
 const generalTemplate: ReportTemplate = { id: 'general', label: 'Общая оценка прогресса', questions: reportQuestions };
 const ff1SemesterOneTemplate: ReportTemplate = { id: 'ff1-semester1', label: 'Family and Friends 1 · первое полугодие · Units 1–6', questions: ff1SemesterOneQuestions };
 const ff2SemesterOneTemplate: ReportTemplate = { id: 'ff2-semester1', label: 'Family and Friends 2 · первое полугодие · Units 1–6', questions: ff2SemesterOneQuestions };
 const goGetterOneSemesterTemplate: ReportTemplate = { id: 'go-getter1-semester1', label: 'Go Getter 1 · первое полугодие · Units 0–4', questions: goGetterOneSemesterQuestions };
+const goGetterTwoSemesterTemplate: ReportTemplate = { id: 'go-getter2-semester1', label: 'Go Getter 2 · первое полугодие · Units 0–4', questions: goGetterTwoSemesterQuestions };
 
 export const reportRatingLabels: Record<ReportRating, string> = {
   excellent: 'Отлично',
@@ -150,6 +179,9 @@ export function reportTemplateForGroup(group: Group | undefined, lessons: Lesson
   if (!group || !periodId.endsWith('-midyear')) return generalTemplate;
   const groupLessons = lessons.filter(lesson => lesson.groupId === group.id);
   const marker = normalizeCourseMarker([group.name, group.course, group.level, ...groupLessons.flatMap(lesson => [lesson.course, lesson.unit])].filter(Boolean).join(' '));
+  const goGetterTwoCourse = marker.includes('go getter 2') || marker.includes('gogetter 2') || /(^| )gg ?2($| )/.test(marker);
+  const goGetterTwoSchedules = ['пн чт 16:00', 'ср пт 16:00'];
+  if (goGetterTwoCourse && goGetterTwoSchedules.some(schedule => marker.includes(schedule))) return goGetterTwoSemesterTemplate;
   const goGetterOneCourse = marker.includes('go getter 1') || marker.includes('gogetter 1') || /(^| )gg ?1($| )/.test(marker);
   const goGetterOneSchedules = ['пн чт 15:00', 'пн чт 17:00', 'пн чт 18:10'];
   if (goGetterOneCourse && goGetterOneSchedules.some(schedule => marker.includes(schedule))) return goGetterOneSemesterTemplate;
@@ -165,6 +197,7 @@ export function reportQuestionsForTemplate(templateId?: ReportTemplateId): Repor
   if (templateId === 'ff1-semester1') return ff1SemesterOneQuestions;
   if (templateId === 'ff2-semester1') return ff2SemesterOneQuestions;
   if (templateId === 'go-getter1-semester1') return goGetterOneSemesterQuestions;
+  if (templateId === 'go-getter2-semester1') return goGetterTwoSemesterQuestions;
   return reportQuestions;
 }
 
@@ -375,6 +408,36 @@ const phrases: Record<ReportQuestionKey, Partial<Record<ReportRating, string>>> 
     good: 'Хорошо знает лексику по темам «Лицо», «Волосы» и «Части тела». В основном правильно использует have got, множественное число и притяжательные прилагательные; письменный текст делит на понятные части.',
     developing: 'Постепенно учится описывать внешность и персонажей. В формах have got, множественном числе, притяжательных прилагательных и построении письменного текста иногда требуется подсказка.',
     attention: 'Стоит повторить лексику по внешности и частям тела, все формы have got, множественное число, притяжательные прилагательные и деление текста на абзацы.',
+  },
+  gg2Unit0: {
+    excellent: 'Уверенно использует лексику по странам, национальностям, месяцам, действиям, дому и одежде. Правильно применяет to be, have got и there is/there are и хорошо сочетает прилагательные с изученными конструкциями.',
+    good: 'Хорошо помнит основную лексику вводного раздела и в большинстве заданий правильно использует to be, have got и there is/there are.',
+    developing: 'Постепенно закрепляет лексику вводного раздела. При выборе между to be, have got и there is/there are иногда требуется подсказка.',
+    attention: 'Стоит повторить страны, национальности, месяцы, глаголы действия, дом, одежду и основные конструкции to be, have got, there is/there are.',
+  },
+  gg2Unit1: {
+    excellent: 'Уверенно говорит о школе и одноклассниках, использует школьную лексику и наречия частоты. Правильно строит утверждения, отрицания, вопросы и краткие ответы в Present Simple и умеет написать связный текст о своём школьном дне.',
+    good: 'Хорошо знает школьные предметы, канцелярию и места в школе. В основном правильно использует Present Simple и наречия частоты; письменный рассказ о школьном дне получается понятным.',
+    developing: 'Школьная лексика постепенно закрепляется. В отрицаниях, вопросах, кратких ответах Present Simple и наречиях частоты иногда нужна помощь.',
+    attention: 'Рекомендуется повторить школьные предметы и места, все формы Present Simple, наречия частоты и структуру письменного рассказа о школьном дне.',
+  },
+  gg2Unit2: {
+    excellent: 'Уверенно использует лексику по теме «Еда и напитки», называет упаковки и правильно различает исчисляемые и неисчисляемые существительные. Грамотно употребляет how much, how many и a lot of, может сделать заказ и написать о своём завтраке.',
+    good: 'Хорошо знает продукты, напитки и упаковки. В большинстве заданий правильно использует how much/how many и a lot of и справляется с диалогом заказа еды.',
+    developing: 'Лексика по теме еды постепенно закрепляется. При различении исчисляемых и неисчисляемых существительных и выборе how much или how many иногда требуется подсказка.',
+    attention: 'Стоит повторить еду, напитки, упаковки, исчисляемые и неисчисляемые существительные, how much/how many и a lot of.',
+  },
+  gg2Unit3: {
+    excellent: 'Уверенно говорит о технике и чувствах, правильно использует прилагательные с предлогами. Грамотно строит утвердительные и отрицательные предложения в Present Continuous, поддерживает простой телефонный разговор и умеет написать о технике, которой пользуется.',
+    good: 'Хорошо знает лексику по теме «Техника» и в основном правильно использует Present Continuous. Справляется с телефонными диалогами и письменным описанием любимой техники.',
+    developing: 'Лексика по теме техники постепенно закрепляется. В формах Present Continuous, прилагательных с предлогами и телефонных фразах иногда нужна помощь.',
+    attention: 'Рекомендуется повторить названия техники, чувства, прилагательные с предлогами и утвердительные и отрицательные формы Present Continuous.',
+  },
+  gg2Unit4: {
+    excellent: 'Уверенно называет географические объекты и использует описательные прилагательные. Правильно образует сравнительную и превосходную степени, обсуждает мировые рекорды и героев и умеет написать связный текст о лучшем друге.',
+    good: 'Хорошо знает географическую лексику и в большинстве заданий правильно использует сравнительную и превосходную степени прилагательных. Устные и письменные описания получаются понятными.',
+    developing: 'Географическая лексика постепенно закрепляется. При образовании сравнительной и превосходной степеней и построении развёрнутого описания иногда требуется подсказка.',
+    attention: 'Стоит повторить географические объекты, описательные прилагательные, сравнительную и превосходную степени и структуру текста о человеке.',
   },
 };
 

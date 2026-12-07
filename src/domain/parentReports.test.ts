@@ -127,4 +127,30 @@ describe('parent reports', () => {
     expect(text).toContain('there is/there are');
     expect(text).toContain('не включались в оценивание');
   });
+
+  it('uses Go Getter 2 only for the two listed 16:00 schedules', () => {
+    for (const name of ['GG2 Пн Чт 16:00', 'GG2 Ср Пт 16:00']) {
+      const group: Group = {
+        id: name, schoolId: 'peakway', name, course: 'Go Getter 2', color: '#fff', studentIds: [], createdAt: stamp, updatedAt: stamp,
+      };
+      expect(reportTemplateForGroup(group, [], period.id).id).toBe('go-getter2-semester1');
+    }
+    const otherSchedule: Group = { id: 'other-gg2', schoolId: 'peakway', name: 'Вт Сб 12:00', course: 'Go Getter 2', color: '#fff', studentIds: [], createdAt: stamp, updatedAt: stamp };
+    const otherCourseAtSameTime: Group = { id: 'other-course-16', schoolId: 'peakway', name: 'Пн Чт 16:00', course: 'Prepare', color: '#fff', studentIds: [], createdAt: stamp, updatedAt: stamp };
+    expect(reportTemplateForGroup(otherSchedule, [], period.id).id).toBe('general');
+    expect(reportTemplateForGroup(otherCourseAtSameTime, [], period.id).id).toBe('general');
+  });
+
+  it('builds a detailed Go Getter 2 report for Units 0–4', () => {
+    const text = generateParentReportText({
+      studentName: 'Иванов Иван', templateId: 'go-getter2-semester1',
+      stats: { scheduled: 16, attended: 15, homeworkAssigned: 12, homeworkDone: 10, countedFrom: '2026-09-01' },
+      answers: { gg2Unit0: 'good', gg2Unit1: 'excellent', gg2Unit2: 'developing', gg2Unit3: 'attention', gg2Unit4: 'notStudied' },
+    });
+    expect(text).toContain('there is/there are');
+    expect(text).toContain('Present Simple');
+    expect(text).toContain('how much');
+    expect(text).toContain('Present Continuous');
+    expect(text).toContain('не включались в оценивание');
+  });
 });
