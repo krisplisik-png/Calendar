@@ -120,6 +120,40 @@ describe('parent reports', () => {
     expect(text).not.toContain('два месяца');
   });
 
+  it('uses the Prepare 2 semester template only for the Wednesday-Friday 17:00 group', () => {
+    const selected: Group = {
+      id: 'prepare2-selected', schoolId: 'peakway', name: 'Ср Пт 17:00', course: 'Prepare 2', color: '#fff', studentIds: [], createdAt: stamp, updatedAt: stamp,
+    };
+    const otherSchedule: Group = {
+      id: 'prepare2-other-time', schoolId: 'peakway', name: 'Пн Чт 17:00', course: 'Prepare 2', color: '#fff', studentIds: [], createdAt: stamp, updatedAt: stamp,
+    };
+    const otherCourseAtSameTime: Group = {
+      id: 'other-course-prepare-time', schoolId: 'peakway', name: 'Ср Пт 17:00', course: 'Prepare 1', color: '#fff', studentIds: [], createdAt: stamp, updatedAt: stamp,
+    };
+    expect(reportTemplateForGroup(selected, [], period.id).id).toBe('prepare2-semester1');
+    expect(reportTemplateForGroup(selected, [], '2026-2027-final').id).toBe('general');
+    expect(reportTemplateForGroup(otherSchedule, [], period.id).id).toBe('general');
+    expect(reportTemplateForGroup(otherCourseAtSameTime, [], period.id).id).toBe('general');
+  });
+
+  it('builds a detailed Prepare 2 report for Get started and Units 1–6', () => {
+    const text = generateParentReportText({
+      studentName: 'Иванов Иван', templateId: 'prepare2-semester1',
+      stats: { scheduled: 24, attended: 22, homeworkAssigned: 16, homeworkDone: 14, countedFrom: '2026-09-01' },
+      answers: {
+        prepare2Unit0: 'excellent', prepare2Unit1: 'good', prepare2Unit2: 'developing', prepare2Unit3: 'good',
+        prepare2Unit4: 'excellent', prepare2Unit5: 'developing', prepare2Unit6: 'good',
+      },
+    });
+    expect(text).toContain('there is/there are');
+    expect(text).toContain('наречия частотности');
+    expect(text).toContain('Present Continuous');
+    expect(text).toContain('like/love/hate/don’t like');
+    expect(text).toContain('was/were');
+    expect(text).toContain('in/on');
+    expect(text).toContain('Вопросы и отрицания в Past Simple');
+  });
+
   it('builds a detailed FF2 report from vocabulary, grammar and reading skills', () => {
     const text = generateParentReportText({
       studentName: 'Иванов Иван', templateId: 'ff2-semester1',

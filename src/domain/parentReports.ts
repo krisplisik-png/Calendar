@@ -192,12 +192,51 @@ export const familyFriendsStarterQuestions: ReportQuestion[] = [
   },
 ];
 
+export const prepareTwoSemesterQuestions: ReportQuestion[] = [
+  {
+    key: 'prepare2Unit0',
+    shortLabel: 'Знакомство и даты',
+    label: 'Get started: может ли ребёнок представиться, спросить имя и назвать дату, используя лексику по темам «Класс», «Числа», «Даты» и знакомые конструкции be, have got, can, there is/there are, Present Simple?',
+  },
+  {
+    key: 'prepare2Unit1',
+    shortLabel: 'Спорт и игры',
+    label: 'Unit 1 «Sports and games»: может ли ребёнок рассказать, каким спортом занимается и как часто, используя спортивную лексику и наречия частотности?',
+  },
+  {
+    key: 'prepare2Unit2',
+    shortLabel: 'Мой день',
+    label: 'Unit 2 «This is my day»: может ли ребёнок описать обычное утро и сказать, что делает сейчас, различая Present Simple и Present Continuous и используя лексику распорядка дня и еды?',
+  },
+  {
+    key: 'prepare2Unit3',
+    shortLabel: 'Музыка',
+    label: 'Unit 3 «Great sounds»: может ли ребёнок рассказать, какую музыку и инструменты любит или не любит, и выразить мнение с like, love, hate, don’t like + -ing?',
+  },
+  {
+    key: 'prepare2Unit4',
+    shortLabel: 'Эмоции и события',
+    label: 'Unit 4 «It was awesome!»: может ли ребёнок описать прошедшее событие или вечеринку и вызванные ими чувства, используя эмоциональную лексику и was/were?',
+  },
+  {
+    key: 'prepare2Unit5',
+    shortLabel: 'История и даты',
+    label: 'Unit 5 «Moments in history»: может ли ребёнок рассказать о событии в прошлом и назвать его дату, используя правильные глаголы в Past Simple и предлоги in/on с датами?',
+  },
+  {
+    key: 'prepare2Unit6',
+    shortLabel: 'Профессии и работа',
+    label: 'Unit 6 «What a great job!»: может ли ребёнок спросить, чем человек занимался, и сказать, чего он не делал, используя лексику профессий, вопросы и отрицания в Past Simple?',
+  },
+];
+
 const generalTemplate: ReportTemplate = { id: 'general', label: 'Общая оценка прогресса', questions: reportQuestions };
 const ff1SemesterOneTemplate: ReportTemplate = { id: 'ff1-semester1', label: 'Family and Friends 1 · первое полугодие · Units 1–6', questions: ff1SemesterOneQuestions };
 const ff2SemesterOneTemplate: ReportTemplate = { id: 'ff2-semester1', label: 'Family and Friends 2 · первое полугодие · Units 1–6', questions: ff2SemesterOneQuestions };
 const familyFriendsStarterTemplate: ReportTemplate = { id: 'ff-starter-4months', label: 'Family and Friends Starter · результаты за 4 месяца', questions: familyFriendsStarterQuestions };
 const goGetterOneSemesterTemplate: ReportTemplate = { id: 'go-getter1-semester1', label: 'Go Getter 1 · первое полугодие · Units 0–4', questions: goGetterOneSemesterQuestions };
 const goGetterTwoSemesterTemplate: ReportTemplate = { id: 'go-getter2-semester1', label: 'Go Getter 2 · первое полугодие · Units 0–4', questions: goGetterTwoSemesterQuestions };
+const prepareTwoSemesterTemplate: ReportTemplate = { id: 'prepare2-semester1', label: 'Prepare 2 · первое полугодие · Get started и Units 1–6', questions: prepareTwoSemesterQuestions };
 
 export const reportRatingLabels: Record<ReportRating, string> = {
   excellent: 'Отлично',
@@ -216,6 +255,8 @@ export function reportTemplateForGroup(group: Group | undefined, lessons: Lesson
   const familyFriendsStarterCourse = marker.includes('family and friends starter') || marker.includes('family & friends starter') || marker.includes('ff starter') || /(^| )ffs($| )/.test(marker);
   const familyFriendsStarterSchedules = ['ср пт 15:00', 'сб 12:30', 'суббота 12:30', 'субботам 12:30'];
   if (familyFriendsStarterCourse && familyFriendsStarterSchedules.some(schedule => marker.includes(schedule))) return familyFriendsStarterTemplate;
+  const prepareTwoCourse = marker.includes('prepare 2') || marker.includes('prepare2') || /(^| )prep ?2($| )/.test(marker);
+  if (prepareTwoCourse && marker.includes('ср пт 17:00')) return prepareTwoSemesterTemplate;
   const goGetterTwoCourse = marker.includes('go getter 2') || marker.includes('gogetter 2') || /(^| )gg ?2($| )/.test(marker);
   const goGetterTwoSchedules = ['пн чт 16:00', 'ср пт 16:00'];
   if (goGetterTwoCourse && goGetterTwoSchedules.some(schedule => marker.includes(schedule))) return goGetterTwoSemesterTemplate;
@@ -232,6 +273,7 @@ export function reportTemplateForGroup(group: Group | undefined, lessons: Lesson
 
 export function reportQuestionsForTemplate(templateId?: ReportTemplateId): ReportQuestion[] {
   if (templateId === 'ff-starter-4months') return familyFriendsStarterQuestions;
+  if (templateId === 'prepare2-semester1') return prepareTwoSemesterQuestions;
   if (templateId === 'ff1-semester1') return ff1SemesterOneQuestions;
   if (templateId === 'ff2-semester1') return ff2SemesterOneQuestions;
   if (templateId === 'go-getter1-semester1') return goGetterOneSemesterQuestions;
@@ -380,6 +422,48 @@ const phrases: Record<ReportQuestionKey, Partial<Record<ReportRating, string>>> 
     good: 'Хорошо читает знакомые короткие слова и отработанные предложения, понимает смысл с опорой на картинку и справляется с письмом изученных букв.',
     developing: 'Навыки чтения и письма постепенно развиваются. Короткие слова и предложения читает с поддержкой учителя, письменные задания выполняет по образцу.',
     attention: 'Рекомендуется чаще тренировать слияние звуков в короткие слова, чтение знакомых предложений и написание изученных букв по образцу.',
+  },
+  prepare2Unit0: {
+    excellent: 'Уверенно представляется, спрашивает имя собеседника и называет дату. Свободно использует изученную лексику по темам «Класс», «Числа», «Даты» и знакомые конструкции be, have got, can, there is/there are и Present Simple.',
+    good: 'Хорошо умеет представиться, спросить имя и назвать дату. В основном правильно использует классную лексику, числа и изученные конструкции be, have got, can, there is/there are и Present Simple.',
+    developing: 'Постепенно закрепляет умение представляться и говорить о датах. При выборе между be, have got, can, there is/there are и Present Simple иногда требуется подсказка.',
+    attention: 'Стоит повторить фразы знакомства, числа и даты, а также основные конструкции be, have got, can, there is/there are и Present Simple.',
+  },
+  prepare2Unit1: {
+    excellent: 'Уверенно рассказывает о спорте и спортивном инвентаре, описывает свои привычки и правильно использует наречия частотности.',
+    good: 'Хорошо знает спортивную лексику и может рассказать, каким спортом занимается и как часто, в основном правильно располагая наречия частотности.',
+    developing: 'Спортивная лексика постепенно закрепляется. Ребёнок рассказывает о своих занятиях по образцу, но при использовании наречий частотности иногда нужна помощь.',
+    attention: 'Рекомендуется повторить названия видов спорта и инвентаря и потренировать фразы о привычках с наречиями частотности.',
+  },
+  prepare2Unit2: {
+    excellent: 'Уверенно описывает свой распорядок дня и еду, правильно различает Present Simple для обычных действий и Present Continuous для происходящего сейчас.',
+    good: 'Хорошо рассказывает об обычном утре и о том, что делает сейчас. В большинстве заданий правильно выбирает Present Simple или Present Continuous.',
+    developing: 'Постепенно учится описывать распорядок дня. При выборе между Present Simple и Present Continuous и построении письменного абзаца иногда требуется подсказка.',
+    attention: 'Стоит повторить лексику распорядка дня и еды и различие между Present Simple и Present Continuous.',
+  },
+  prepare2Unit3: {
+    excellent: 'Уверенно говорит о музыке и инструментах, подробно выражает своё мнение и правильно использует like, love, hate, don’t like с формой -ing.',
+    good: 'Хорошо знает музыкальную лексику и может сказать, что любит или не любит слушать и играть, в основном правильно используя like/love/hate/don’t like + -ing.',
+    developing: 'Постепенно учится выражать музыкальные предпочтения. При выборе лексики и формы -ing после like, love, hate, don’t like иногда нужна помощь.',
+    attention: 'Рекомендуется повторить названия музыкальных инструментов и конструкции like, love, hate, don’t like + -ing.',
+  },
+  prepare2Unit4: {
+    excellent: 'Уверенно описывает прошедшее событие или вечеринку и свои чувства, правильно используя эмоциональные прилагательные и формы was/were.',
+    good: 'Хорошо понимает отзывы о событиях и может рассказать, какой была вечеринка и какие чувства она вызвала. Формы was/were в основном использует правильно.',
+    developing: 'Постепенно осваивает описание событий и эмоций в прошлом. При выборе was/were и оценочных прилагательных иногда требуется подсказка.',
+    attention: 'Стоит повторить лексику эмоций и оценочные прилагательные, а также употребление was/were при описании прошедших событий.',
+  },
+  prepare2Unit5: {
+    excellent: 'Уверенно рассказывает об историческом событии и называет его дату, правильно образует Past Simple правильных глаголов и использует in/on с датами.',
+    good: 'Хорошо понимает короткие тексты об исторических событиях и может передать основную информацию. Past Simple правильных глаголов и in/on с датами в основном усвоены.',
+    developing: 'Постепенно учится рассказывать о событиях прошлого. В формах правильных глаголов Past Simple и выборе in/on с датами иногда требуется помощь.',
+    attention: 'Рекомендуется повторить правильные глаголы в Past Simple, историческую лексику и употребление предлогов in/on с датами.',
+  },
+  prepare2Unit6: {
+    excellent: 'Уверенно говорит о профессиях и работе, задаёт вопросы об опыте человека и правильно строит вопросы и отрицания в Past Simple.',
+    good: 'Хорошо знает названия профессий и может спросить, чем человек занимался, и сказать, чего он не делал. Вопросы и отрицания в Past Simple в основном строит правильно.',
+    developing: 'Постепенно осваивает разговор о профессиях и работе. При построении вопросов и отрицаний в Past Simple иногда нужна подсказка.',
+    attention: 'Стоит повторить лексику профессий и порядок слов в вопросах и отрицательных предложениях Past Simple.',
   },
   ff1Unit1: {
     excellent: 'Уверенно использует фразы приветствия и знакомства, считает до 10, называет дни недели, цвета и школьные принадлежности. Правильно строит ответы What’s this? — It’s a… и хорошо различает начальные звуки a–d.',
