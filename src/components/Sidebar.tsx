@@ -37,7 +37,8 @@ export function Sidebar({ profile, groups, selected, onToggle, onAddGroup, onEdi
       setDeleting(false);
     }
   }
-  return <aside className="sidebar">
+  return <>
+  <aside className="sidebar">
     <div className="brand"><CalendarDays size={24} /><span>Мой календарь</span></div>
     <nav className="sidebar-nav"><button className={activeView === 'calendar' ? 'nav-active' : ''} onClick={() => onNavigate('calendar')}><CalendarDays size={18} />Расписание</button><button className={activeView === 'reports' ? 'nav-active' : ''} onClick={() => onNavigate('reports')}><FileText size={18} />Отчёты родителям</button>{canManage && <button className={activeView === 'payments' ? 'nav-active' : ''} onClick={() => onNavigate('payments')}><CreditCard size={18} />Оплаты</button>}{canManage && <button onClick={onManageTeachers}><GraduationCap size={18} />Учителя</button>}{canViewParents && <button onClick={onManageParents}><Link2 size={18} />Родительские ссылки</button>}{canManage && <button onClick={onExportGroups}><FileSpreadsheet size={18} />Экспорт в Excel</button>}</nav>
     <div className="sidebar-section">
@@ -62,5 +63,12 @@ export function Sidebar({ profile, groups, selected, onToggle, onAddGroup, onEdi
       <div><strong>{displayName}</strong><small>{roleLabel} · {profile.schoolId}</small></div>
       <button onClick={onLogout} aria-label="Выйти"><LogOut size={18} /></button>
     </div>
-  </aside>;
+  </aside>
+  <nav className="mobile-main-nav" aria-label="Основные разделы">
+    <button className={activeView === 'calendar' ? 'nav-active' : ''} onClick={() => onNavigate('calendar')}><CalendarDays size={20} /><span>Расписание</span></button>
+    <button className={activeView === 'reports' ? 'nav-active' : ''} onClick={() => onNavigate('reports')} aria-label="Отчёты родителям"><FileText size={20} /><span>Отчёты</span></button>
+    {canManage && <button className={activeView === 'payments' ? 'nav-active' : ''} onClick={() => onNavigate('payments')}><CreditCard size={20} /><span>Оплаты</span></button>}
+    <button onClick={onLogout}><LogOut size={20} /><span>Выйти</span></button>
+  </nav>
+  </>;
 }
