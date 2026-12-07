@@ -59,6 +59,18 @@ describe('parent reports', () => {
     expect(reportStudentsForGroup([lesson], 'group', [canonical])[0].joinedAt).toBe('2026-11-02');
   });
 
+  it('uses the same child identifier regardless of lesson loading order', () => {
+    const lesson = (id: string, date: string, studentId: string): Lesson => ({
+      id, schoolId: 'peakway', groupId: 'group', date, startTime: '10:00', endTime: '11:00',
+      studentRoster: [{ id: studentId, fullName: 'Иванов Иван' }], createdAt: stamp, updatedAt: stamp,
+    });
+    const older = lesson('older', '2026-09-07', 'student-b');
+    const newer = lesson('newer', '2026-10-01', 'student-a');
+
+    expect(reportStudentsForGroup([older, newer], 'group')[0].id).toBe('student-a');
+    expect(reportStudentsForGroup([newer, older], 'group')[0].id).toBe('student-a');
+  });
+
   it('builds a report with control score and difficulties', () => {
     const text = generateParentReportText({
       studentName: 'Иванов Иван', stats: { scheduled: 10, attended: 8, homeworkAssigned: 7, homeworkDone: 6, countedFrom: '2026-09-07' },

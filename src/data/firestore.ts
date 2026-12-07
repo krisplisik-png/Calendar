@@ -238,7 +238,7 @@ export async function savePayment(payment: Omit<Payment, 'createdAt' | 'updatedA
 
 export function subscribeToParentReports(schoolId: string, next: (items: ParentReport[]) => void, error: ErrorHandler, teacherId?: string): Unsubscribe {
   const reportsQuery = teacherId
-    ? query(collection(db, 'parentReports'), where('teacherId', '==', teacherId))
+    ? query(collection(db, 'parentReports'), where('schoolId', '==', schoolId), where('teacherId', '==', teacherId))
     : query(collection(db, 'parentReports'), where('schoolId', '==', schoolId));
   return onSnapshot(reportsQuery, snapshot => next(snapshot.docs.map(item => mapDocument<ParentReport>(item.data(), item.id))), error);
 }

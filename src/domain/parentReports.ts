@@ -364,7 +364,8 @@ export function reportStudentsForGroup(lessons: Lesson[], groupId: string, canon
     const joinedAt = canonical?.groupJoinedAt?.[groupId]
       ?? earliest(student.joinedDates)
       ?? legacyJoinedAt;
-    return { id: student.id, fullName: student.fullName, ...(joinedAt ? { joinedAt } : {}) };
+    const stableRosterId = Array.from(student.rosterIds).sort()[0] ?? student.id;
+    return { id: stableRosterId, fullName: student.fullName, ...(joinedAt ? { joinedAt } : {}) };
   }).sort((a, b) => a.fullName.localeCompare(b.fullName, 'ru'));
 }
 
