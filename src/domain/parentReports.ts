@@ -214,7 +214,8 @@ export function reportTemplateForGroup(group: Group | undefined, lessons: Lesson
   const groupLessons = lessons.filter(lesson => lesson.groupId === group.id);
   const marker = normalizeCourseMarker([group.name, group.course, group.level, ...groupLessons.flatMap(lesson => [lesson.course, lesson.unit])].filter(Boolean).join(' '));
   const familyFriendsStarterCourse = marker.includes('family and friends starter') || marker.includes('family & friends starter') || marker.includes('ff starter') || /(^| )ffs($| )/.test(marker);
-  if (familyFriendsStarterCourse && marker.includes('ср пт 15:00')) return familyFriendsStarterTemplate;
+  const familyFriendsStarterSchedules = ['ср пт 15:00', 'сб 12:30', 'суббота 12:30', 'субботам 12:30'];
+  if (familyFriendsStarterCourse && familyFriendsStarterSchedules.some(schedule => marker.includes(schedule))) return familyFriendsStarterTemplate;
   const goGetterTwoCourse = marker.includes('go getter 2') || marker.includes('gogetter 2') || /(^| )gg ?2($| )/.test(marker);
   const goGetterTwoSchedules = ['пн чт 16:00', 'ср пт 16:00'];
   if (goGetterTwoCourse && goGetterTwoSchedules.some(schedule => marker.includes(schedule))) return goGetterTwoSemesterTemplate;

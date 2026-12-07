@@ -87,17 +87,18 @@ describe('parent reports', () => {
     }
   });
 
-  it('uses the Family and Friends Starter template only for the Wednesday-Friday 15:00 group', () => {
-    const selected: Group = {
-      id: 'ff-starter', schoolId: 'peakway', name: 'Ср Пт 15:00', course: 'Family and Friends Starter', color: '#fff', studentIds: [], createdAt: stamp, updatedAt: stamp,
-    };
+  it('uses the Family and Friends Starter template only for the selected Wednesday-Friday and Saturday groups', () => {
+    const selected: Group[] = [
+      { id: 'ff-starter-weekdays', schoolId: 'peakway', name: 'Ср Пт 15:00', course: 'Family and Friends Starter', color: '#fff', studentIds: [], createdAt: stamp, updatedAt: stamp },
+      { id: 'ff-starter-saturday', schoolId: 'peakway', name: 'Сб 12:30', course: 'FF Starter', color: '#fff', studentIds: [], createdAt: stamp, updatedAt: stamp },
+    ];
     const otherSchedule: Group = {
       id: 'ff-starter-other', schoolId: 'peakway', name: 'Пн Чт 15:00', course: 'Family and Friends Starter', color: '#fff', studentIds: [], createdAt: stamp, updatedAt: stamp,
     };
     const otherCourseAtSameTime: Group = {
       id: 'other-course-starter-time', schoolId: 'peakway', name: 'Ср Пт 15:00', course: 'Prepare', color: '#fff', studentIds: [], createdAt: stamp, updatedAt: stamp,
     };
-    expect(reportTemplateForGroup(selected, [], period.id).id).toBe('ff-starter-4months');
+    selected.forEach(group => expect(reportTemplateForGroup(group, [], period.id).id).toBe('ff-starter-4months'));
     expect(reportTemplateForGroup(otherSchedule, [], period.id).id).toBe('general');
     expect(reportTemplateForGroup(otherCourseAtSameTime, [], period.id).id).toBe('general');
   });
