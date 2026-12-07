@@ -159,9 +159,43 @@ export const goGetterTwoSemesterQuestions: ReportQuestion[] = [
   },
 ];
 
+export const familyFriendsStarterQuestions: ReportQuestion[] = [
+  {
+    key: 'ffStarterCommunication',
+    shortLabel: 'Общение о себе',
+    label: 'Может ли ребёнок поздороваться и попрощаться, назвать своё имя, ответить на вопросы What’s your name?, How are you? и How old are you?, используя короткие фразы?',
+  },
+  {
+    key: 'ffStarterInstructions',
+    shortLabel: 'Команды на уроке',
+    label: 'Понимает ли ребёнок знакомые команды учителя (stand up, sit down, clap, jump, walk, stop), выполняет ли их и использует ли вежливую фразу May I come in?',
+  },
+  {
+    key: 'ffStarterVocabulary',
+    shortLabel: 'Слова и числа',
+    label: 'Узнаёт и называет ли ребёнок изученные цвета, слова о погоде, числительные и знакомую лексику по картинкам и в игровых заданиях?',
+  },
+  {
+    key: 'ffStarterSpeaking',
+    shortLabel: 'Страна, семья и место',
+    label: 'Может ли ребёнок сказать, из какой он страны, назвать членов семьи и описать расположение предмета с in, on, under, by, используя he/she и have got/has got по образцу?',
+  },
+  {
+    key: 'ffStarterPhonics',
+    shortLabel: 'Буквы и звуки',
+    label: 'Узнаёт ли ребёнок изученные буквы алфавита, соотносит ли их со звуками и замечает ли сочетания ch, ck, sh, qu в знакомых словах?',
+  },
+  {
+    key: 'ffStarterReadingWriting',
+    shortLabel: 'Чтение и письмо',
+    label: 'Может ли ребёнок соединять звуки в короткие слова, читать знакомые предложения и небольшие учебные истории с опорой, а также писать изученные буквы и выполнять письменные задания по образцу?',
+  },
+];
+
 const generalTemplate: ReportTemplate = { id: 'general', label: 'Общая оценка прогресса', questions: reportQuestions };
 const ff1SemesterOneTemplate: ReportTemplate = { id: 'ff1-semester1', label: 'Family and Friends 1 · первое полугодие · Units 1–6', questions: ff1SemesterOneQuestions };
 const ff2SemesterOneTemplate: ReportTemplate = { id: 'ff2-semester1', label: 'Family and Friends 2 · первое полугодие · Units 1–6', questions: ff2SemesterOneQuestions };
+const familyFriendsStarterTemplate: ReportTemplate = { id: 'ff-starter-4months', label: 'Family and Friends Starter · результаты за 4 месяца', questions: familyFriendsStarterQuestions };
 const goGetterOneSemesterTemplate: ReportTemplate = { id: 'go-getter1-semester1', label: 'Go Getter 1 · первое полугодие · Units 0–4', questions: goGetterOneSemesterQuestions };
 const goGetterTwoSemesterTemplate: ReportTemplate = { id: 'go-getter2-semester1', label: 'Go Getter 2 · первое полугодие · Units 0–4', questions: goGetterTwoSemesterQuestions };
 
@@ -179,6 +213,8 @@ export function reportTemplateForGroup(group: Group | undefined, lessons: Lesson
   if (!group || !periodId.endsWith('-midyear')) return generalTemplate;
   const groupLessons = lessons.filter(lesson => lesson.groupId === group.id);
   const marker = normalizeCourseMarker([group.name, group.course, group.level, ...groupLessons.flatMap(lesson => [lesson.course, lesson.unit])].filter(Boolean).join(' '));
+  const familyFriendsStarterCourse = marker.includes('family and friends starter') || marker.includes('family & friends starter') || marker.includes('ff starter') || /(^| )ffs($| )/.test(marker);
+  if (familyFriendsStarterCourse && marker.includes('ср пт 15:00')) return familyFriendsStarterTemplate;
   const goGetterTwoCourse = marker.includes('go getter 2') || marker.includes('gogetter 2') || /(^| )gg ?2($| )/.test(marker);
   const goGetterTwoSchedules = ['пн чт 16:00', 'ср пт 16:00'];
   if (goGetterTwoCourse && goGetterTwoSchedules.some(schedule => marker.includes(schedule))) return goGetterTwoSemesterTemplate;
@@ -194,6 +230,7 @@ export function reportTemplateForGroup(group: Group | undefined, lessons: Lesson
 }
 
 export function reportQuestionsForTemplate(templateId?: ReportTemplateId): ReportQuestion[] {
+  if (templateId === 'ff-starter-4months') return familyFriendsStarterQuestions;
   if (templateId === 'ff1-semester1') return ff1SemesterOneQuestions;
   if (templateId === 'ff2-semester1') return ff2SemesterOneQuestions;
   if (templateId === 'go-getter1-semester1') return goGetterOneSemesterQuestions;
@@ -306,6 +343,42 @@ const phrases: Record<ReportQuestionKey, Partial<Record<ReportRating, string>>> 
     good: 'За отчётный период показывает хороший устойчивый прогресс.',
     developing: 'За отчётный период есть заметные положительные изменения.',
     attention: 'Для более заметного прогресса важны регулярное повторение и практика.',
+  },
+  ffStarterCommunication: {
+    excellent: 'Уверенно здоровается и прощается, называет своё имя и самостоятельно отвечает на вопросы What’s your name?, How are you? и How old are you? короткими английскими фразами.',
+    good: 'Хорошо использует знакомые фразы приветствия и прощания, называет себя и отвечает на вопросы об имени, настроении и возрасте; иногда требуется небольшая подсказка.',
+    developing: 'Постепенно осваивает короткий диалог о себе. Узнаёт знакомые вопросы об имени, настроении и возрасте, но при построении ответа пока нужна опора на образец.',
+    attention: 'Стоит повторить приветствие и прощание, а также вопросы What’s your name?, How are you?, How old are you? и короткие ответы на них.',
+  },
+  ffStarterInstructions: {
+    excellent: 'Уверенно понимает и выполняет знакомые команды stand up, sit down, clap, jump, walk, stop и уместно использует вежливую фразу May I come in?.',
+    good: 'Хорошо понимает большинство изученных команд stand up, sit down, clap, jump, walk, stop и правильно реагирует на них действием. Фразу May I come in? использует с небольшой подсказкой.',
+    developing: 'Постепенно запоминает английские команды на уроке. Часть инструкций выполняет самостоятельно, для остальных пока требуется жест или подсказка учителя.',
+    attention: 'Рекомендуется закрепить команды stand up, sit down, clap, jump, walk, stop и фразу May I come in?.',
+  },
+  ffStarterVocabulary: {
+    excellent: 'Уверенно называет изученные цвета, слова о погоде и числительные, быстро узнаёт знакомую лексику по картинкам и использует её в игровых заданиях.',
+    good: 'Хорошо знает изученные цвета, слова о погоде и числа. Большую часть знакомой лексики узнаёт и называет без помощи.',
+    developing: 'Изученная лексика постепенно закрепляется. Ребёнок узнаёт знакомые слова, но при назывании цветов, погоды или чисел иногда требуется подсказка.',
+    attention: 'Стоит повторить изученные цвета, слова о погоде и числительные, используя картинки, карточки и короткие игровые задания.',
+  },
+  ffStarterSpeaking: {
+    excellent: 'Уверенно говорит, из какой он страны, называет членов семьи и описывает положение предметов с in, on, under, by. Правильно использует he/she и знакомые фразы с have got/has got.',
+    good: 'Хорошо справляется с темами «Страны», «Семья» и «Где находится предмет». В основном правильно использует in, on, under, by, he/she и have got/has got.',
+    developing: 'Постепенно учится говорить о стране и семье и описывать расположение предметов. При выборе предлогов, he/she и have got/has got пока иногда нужна опора на образец.',
+    attention: 'Рекомендуется повторить названия стран и членов семьи, предлоги in, on, under, by, а также фразы с he/she и have got/has got.',
+  },
+  ffStarterPhonics: {
+    excellent: 'Уверенно узнаёт изученные буквы, правильно соотносит их со звуками и замечает сочетания ch, ck, sh, qu в знакомых словах.',
+    good: 'Хорошо узнаёт большую часть изученных букв и звуков и в основном правильно читает знакомые слова с ch, ck, sh, qu.',
+    developing: 'Связь между буквами и звуками постепенно закрепляется. При узнавании отдельных букв и сочетаний ch, ck, sh, qu иногда требуется подсказка.',
+    attention: 'Стоит повторить изученные буквы и соответствующие им звуки, отдельно потренировав сочетания ch, ck, sh и qu в знакомых словах.',
+  },
+  ffStarterReadingWriting: {
+    excellent: 'Уверенно соединяет изученные звуки в короткие слова, читает знакомые предложения и небольшие учебные истории с пониманием, аккуратно пишет буквы и выполняет задания по образцу.',
+    good: 'Хорошо читает знакомые короткие слова и отработанные предложения, понимает смысл с опорой на картинку и справляется с письмом изученных букв.',
+    developing: 'Навыки чтения и письма постепенно развиваются. Короткие слова и предложения читает с поддержкой учителя, письменные задания выполняет по образцу.',
+    attention: 'Рекомендуется чаще тренировать слияние звуков в короткие слова, чтение знакомых предложений и написание изученных букв по образцу.',
   },
   ff1Unit1: {
     excellent: 'Уверенно использует фразы приветствия и знакомства, считает до 10, называет дни недели, цвета и школьные принадлежности. Правильно строит ответы What’s this? — It’s a… и хорошо различает начальные звуки a–d.',

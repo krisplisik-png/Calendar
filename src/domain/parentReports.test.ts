@@ -87,6 +87,38 @@ describe('parent reports', () => {
     }
   });
 
+  it('uses the Family and Friends Starter template only for the Wednesday-Friday 15:00 group', () => {
+    const selected: Group = {
+      id: 'ff-starter', schoolId: 'peakway', name: 'Ср Пт 15:00', course: 'Family and Friends Starter', color: '#fff', studentIds: [], createdAt: stamp, updatedAt: stamp,
+    };
+    const otherSchedule: Group = {
+      id: 'ff-starter-other', schoolId: 'peakway', name: 'Пн Чт 15:00', course: 'Family and Friends Starter', color: '#fff', studentIds: [], createdAt: stamp, updatedAt: stamp,
+    };
+    const otherCourseAtSameTime: Group = {
+      id: 'other-course-starter-time', schoolId: 'peakway', name: 'Ср Пт 15:00', course: 'Prepare', color: '#fff', studentIds: [], createdAt: stamp, updatedAt: stamp,
+    };
+    expect(reportTemplateForGroup(selected, [], period.id).id).toBe('ff-starter-4months');
+    expect(reportTemplateForGroup(otherSchedule, [], period.id).id).toBe('general');
+    expect(reportTemplateForGroup(otherCourseAtSameTime, [], period.id).id).toBe('general');
+  });
+
+  it('builds a detailed four-month Family and Friends Starter report from six core skills', () => {
+    const text = generateParentReportText({
+      studentName: 'Иванов Иван', templateId: 'ff-starter-4months',
+      stats: { scheduled: 20, attended: 18, homeworkAssigned: 12, homeworkDone: 11, countedFrom: '2026-09-01' },
+      answers: {
+        ffStarterCommunication: 'excellent', ffStarterInstructions: 'good', ffStarterVocabulary: 'developing',
+        ffStarterSpeaking: 'good', ffStarterPhonics: 'attention', ffStarterReadingWriting: 'notStudied',
+      },
+    });
+    expect(text).toContain('What’s your name?');
+    expect(text).toContain('stand up');
+    expect(text).toContain('in, on, under, by');
+    expect(text).toContain('ch, ck, sh');
+    expect(text).toContain('не включались в оценивание');
+    expect(text).not.toContain('два месяца');
+  });
+
   it('builds a detailed FF2 report from vocabulary, grammar and reading skills', () => {
     const text = generateParentReportText({
       studentName: 'Иванов Иван', templateId: 'ff2-semester1',
