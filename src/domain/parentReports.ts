@@ -29,13 +29,15 @@ export interface ReportTemplate {
 }
 
 export const reportQuestions: ReportQuestion[] = [
-  { key: 'participation', label: 'Активность и заинтересованность', shortLabel: 'Активность' },
+  { key: 'participation', label: 'Насколько ребёнок включается в задания, отвечает и участвует в диалогах?', shortLabel: 'Активность на уроке' },
   { key: 'material', label: 'Усвоение пройденного материала', shortLabel: 'Материал' },
   { key: 'speaking', label: 'Разговорные навыки', shortLabel: 'Речь' },
   { key: 'readingWriting', label: 'Чтение и письменные навыки', shortLabel: 'Чтение и письмо' },
-  { key: 'independence', label: 'Самостоятельность', shortLabel: 'Самостоятельность' },
-  { key: 'progress', label: 'Общий прогресс за период', shortLabel: 'Прогресс' },
+  { key: 'independence', label: 'Выполняет ли ребёнок задания самостоятельно, нужна ли подсказка, боится ли ошибаться и уверенно ли использует английский?', shortLabel: 'Самостоятельность и уверенность' },
+  { key: 'progress', label: 'Каково общее впечатление учителя: заметный рост, стабильный результат или необходимость дополнительного закрепления?', shortLabel: 'Общий прогресс за период' },
 ];
+
+export const commonTeacherQuestions = reportQuestions.filter(question => ['participation', 'independence', 'progress'].includes(question.key));
 
 export const ff1SemesterOneQuestions: ReportQuestion[] = [
   {
@@ -253,14 +255,16 @@ export const prepareTwoSemesterQuestions: ReportQuestion[] = [
   },
 ];
 
+const withCommonTeacherQuestions = (questions: ReportQuestion[]): ReportQuestion[] => [...questions, ...commonTeacherQuestions];
+
 const generalTemplate: ReportTemplate = { id: 'general', label: 'Общая оценка прогресса', questions: reportQuestions };
-const ff1SemesterOneTemplate: ReportTemplate = { id: 'ff1-semester1', label: 'Family and Friends 1 · первое полугодие · Units 1–6', questions: ff1SemesterOneQuestions };
-const ff2SemesterOneTemplate: ReportTemplate = { id: 'ff2-semester1', label: 'Family and Friends 2 · первое полугодие · Units 1–6', questions: ff2SemesterOneQuestions };
-const familyFriendsStarterTemplate: ReportTemplate = { id: 'ff-starter-4months', label: 'Family and Friends Starter · результаты за 4 месяца', questions: familyFriendsStarterQuestions };
-const goGetterOneSemesterTemplate: ReportTemplate = { id: 'go-getter1-semester1', label: 'Go Getter 1 · первое полугодие · Units 0–4', questions: goGetterOneSemesterQuestions };
-const goGetterOneLaterTemplate: ReportTemplate = { id: 'go-getter1-units5-8', label: 'Go Getter 1 · первое полугодие · Units 5–8', questions: goGetterOneLaterQuestions };
-const goGetterTwoSemesterTemplate: ReportTemplate = { id: 'go-getter2-semester1', label: 'Go Getter 2 · первое полугодие · Units 0–4', questions: goGetterTwoSemesterQuestions };
-const prepareTwoSemesterTemplate: ReportTemplate = { id: 'prepare2-semester1', label: 'Prepare 2 · первое полугодие · Get started и Units 1–6', questions: prepareTwoSemesterQuestions };
+const ff1SemesterOneTemplate: ReportTemplate = { id: 'ff1-semester1', label: 'Family and Friends 1 · первое полугодие · Units 1–6', questions: withCommonTeacherQuestions(ff1SemesterOneQuestions) };
+const ff2SemesterOneTemplate: ReportTemplate = { id: 'ff2-semester1', label: 'Family and Friends 2 · первое полугодие · Units 1–6', questions: withCommonTeacherQuestions(ff2SemesterOneQuestions) };
+const familyFriendsStarterTemplate: ReportTemplate = { id: 'ff-starter-4months', label: 'Family and Friends Starter · результаты за 4 месяца', questions: withCommonTeacherQuestions(familyFriendsStarterQuestions) };
+const goGetterOneSemesterTemplate: ReportTemplate = { id: 'go-getter1-semester1', label: 'Go Getter 1 · первое полугодие · Units 0–4', questions: withCommonTeacherQuestions(goGetterOneSemesterQuestions) };
+const goGetterOneLaterTemplate: ReportTemplate = { id: 'go-getter1-units5-8', label: 'Go Getter 1 · первое полугодие · Units 5–8', questions: withCommonTeacherQuestions(goGetterOneLaterQuestions) };
+const goGetterTwoSemesterTemplate: ReportTemplate = { id: 'go-getter2-semester1', label: 'Go Getter 2 · первое полугодие · Units 0–4', questions: withCommonTeacherQuestions(goGetterTwoSemesterQuestions) };
+const prepareTwoSemesterTemplate: ReportTemplate = { id: 'prepare2-semester1', label: 'Prepare 2 · первое полугодие · Get started и Units 1–6', questions: withCommonTeacherQuestions(prepareTwoSemesterQuestions) };
 
 export const reportRatingLabels: Record<ReportRating, string> = {
   excellent: 'Отлично',
@@ -308,13 +312,13 @@ export function reportTemplateForGroup(group: Group | undefined, lessons: Lesson
 }
 
 export function reportQuestionsForTemplate(templateId?: ReportTemplateId): ReportQuestion[] {
-  if (templateId === 'ff-starter-4months') return familyFriendsStarterQuestions;
-  if (templateId === 'prepare2-semester1') return prepareTwoSemesterQuestions;
-  if (templateId === 'ff1-semester1') return ff1SemesterOneQuestions;
-  if (templateId === 'ff2-semester1') return ff2SemesterOneQuestions;
-  if (templateId === 'go-getter1-semester1') return goGetterOneSemesterQuestions;
-  if (templateId === 'go-getter1-units5-8') return goGetterOneLaterQuestions;
-  if (templateId === 'go-getter2-semester1') return goGetterTwoSemesterQuestions;
+  if (templateId === 'ff-starter-4months') return familyFriendsStarterTemplate.questions;
+  if (templateId === 'prepare2-semester1') return prepareTwoSemesterTemplate.questions;
+  if (templateId === 'ff1-semester1') return ff1SemesterOneTemplate.questions;
+  if (templateId === 'ff2-semester1') return ff2SemesterOneTemplate.questions;
+  if (templateId === 'go-getter1-semester1') return goGetterOneSemesterTemplate.questions;
+  if (templateId === 'go-getter1-units5-8') return goGetterOneLaterTemplate.questions;
+  if (templateId === 'go-getter2-semester1') return goGetterTwoSemesterTemplate.questions;
   return reportQuestions;
 }
 
@@ -389,10 +393,10 @@ export function calculateReportStats(lessons: Lesson[], groupId: string, student
 
 const phrases: Record<ReportQuestionKey, Partial<Record<ReportRating, string>>> = {
   participation: {
-    excellent: 'На занятиях проявляет высокую активность и заинтересованность.',
-    good: 'На занятиях работает стабильно и включается в задания.',
-    developing: 'Активность на занятиях постепенно растёт.',
-    attention: 'Важно активнее включаться в работу на занятиях.',
+    excellent: 'На уроках очень активно включается в задания, охотно отвечает и участвует в диалогах.',
+    good: 'На уроках работает стабильно, отвечает на вопросы и участвует в большинстве заданий и диалогов.',
+    developing: 'Активность на уроках постепенно растёт: ребёнок всё чаще отвечает и включается в общую работу.',
+    attention: 'Пока не всегда включается в задания и диалоги; важно чаще пробовать отвечать и участвовать в работе на уроке.',
   },
   material: {
     excellent: 'Уверенно усваивает пройденный материал и применяет его на практике.',
@@ -413,16 +417,16 @@ const phrases: Record<ReportQuestionKey, Partial<Record<ReportRating, string>>> 
     attention: 'Чтению и письменным заданиям стоит уделить больше внимания.',
   },
   independence: {
-    excellent: 'Выполняет задания самостоятельно и уверенно.',
-    good: 'Большинство заданий выполняет самостоятельно.',
-    developing: 'Постепенно становится самостоятельнее, иногда требуется подсказка.',
-    attention: 'При выполнении заданий пока часто требуется помощь преподавателя.',
+    excellent: 'Выполняет задания самостоятельно и уверенно использует английский, спокойно относится к возможным ошибкам.',
+    good: 'Большинство заданий выполняет самостоятельно и достаточно уверенно использует английский; изредка требуется подсказка.',
+    developing: 'Постепенно становится самостоятельнее и увереннее, но иногда боится ошибиться и нуждается в поддержке учителя.',
+    attention: 'При выполнении заданий пока часто требуется помощь; важно развивать уверенность и не бояться пробовать использовать английский.',
   },
   progress: {
-    excellent: 'За отчётный период показывает отличный прогресс.',
-    good: 'За отчётный период показывает хороший устойчивый прогресс.',
-    developing: 'За отчётный период есть заметные положительные изменения.',
-    attention: 'Для более заметного прогресса важны регулярное повторение и практика.',
+    excellent: 'В целом за отчётный период показывает заметный рост и очень уверенный результат.',
+    good: 'В целом за отчётный период показывает хороший стабильный результат и устойчивый прогресс.',
+    developing: 'В целом за отчётный период есть положительные изменения, основные навыки продолжают развиваться.',
+    attention: 'Общее впечатление показывает, что материалу требуется дополнительное закрепление через регулярное повторение и практику.',
   },
   ffStarterCommunication: {
     excellent: 'Уверенно здоровается и прощается, называет своё имя и самостоятельно отвечает на вопросы What’s your name?, How are you? и How old are you? короткими английскими фразами.',

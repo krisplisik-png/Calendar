@@ -10,6 +10,7 @@ import {
 const statusLabels: Record<ParentReportStatus, string> = { draft: 'Черновик', ready: 'Готов к проверке', published: 'Опубликован' };
 const normalizeName = (value: string) => value.trim().replace(/\s+/g, ' ').toLocaleLowerCase('ru').replaceAll('ё', 'е');
 const reportDate = (value?: string) => value ? DateTime.fromISO(value).setLocale('ru').toFormat('d MMMM yyyy') : '';
+const commonTeacherQuestionKeys = new Set<ReportQuestionKey>(['participation', 'independence', 'progress']);
 
 export function ParentReportsPage({ profile, currentUserId, groups, lessons, students, teachers, reports, onSave, onPublish, onError }: {
   profile: UserProfile;
@@ -155,12 +156,12 @@ export function ParentReportsPage({ profile, currentUserId, groups, lessons, stu
       <section className="reports-assessment-section">
         <header className="reports-assessment-heading">
           <div><span>ШАГ 1</span><h2>Оцените всех детей группы</h2></div>
-          <p><strong>{reportTemplate.label}.</strong> В каждой строке находится ребёнок, а в каждой колонке — один учебный раздел. Для тем до даты поступления выберите «Не изучал(а)».</p>
+          <p><strong>{reportTemplate.label}.</strong> В каждой строке находится ребёнок, а в каждой колонке — учебный раздел или общая оценка учителя. Для тем до даты поступления выберите «Не изучал(а)».</p>
         </header>
         <ol className="reports-question-guide">
           {questions.map((question, index) => <li key={question.key}><b>{index + 1}</b><span>{question.label}</span></li>)}
         </ol>
-        <div className="reports-matrix-wrap"><table className="reports-matrix"><thead><tr><th>Ученик</th>{questions.map((question, index) => <th title={question.label} key={question.key}><span>{index + 1}.</span> {question.shortLabel}</th>)}<th>Статус</th></tr></thead><tbody>{draftList.map(report => <tr className={selected?.id === report.id ? 'selected' : ''} key={report.id} onClick={() => setSelectedStudentId(report.studentId)}><th>{report.studentName}<small>{report.stats.attended}/{report.stats.scheduled} посещений · Д/з {report.stats.homeworkDone}/{report.stats.homeworkAssigned}</small></th>{questions.map(question => <td key={question.key}><select aria-label={`${question.label}: ${report.studentName}`} value={report.answers[question.key] ?? ''} onClick={event => event.stopPropagation()} onChange={event => updateAnswer(report.id, question.key, event.target.value as ReportRating | '')} disabled={readOnly || (!canManage && report.status === 'published')}><option value="">Не выбрано</option>{Object.entries(reportRatingLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></td>)}<td><span className={`report-status ${report.status}`}>{statusLabels[report.status]}</span></td></tr>)}</tbody></table></div>
+        <div className="reports-matrix-wrap"><table className="reports-matrix"><thead><tr><th>Ученик</th>{questions.map((question, index) => <th title={question.label} key={question.key}><span>{index + 1}.</span> {question.shortLabel}</th>)}<th>Статус</th></tr></thead><tbody>{draftList.map(report => <tr className={selected?.id === report.id ? 'selected' : ''} key={report.id} onClick={() => setSelectedStudentId(report.studentId)}><th>{report.studentName}<small>{report.stats.attended}/{report.stats.scheduled} посещений · Д/з {report.stats.homeworkDone}/{report.stats.homeworkAssigned}</small></th>{questions.map(question => <td key={question.key}><select aria-label={`${question.label}: ${report.studentName}`} value={report.answers[question.key] ?? ''} onClick={event => event.stopPropagation()} onChange={event => updateAnswer(report.id, question.key, event.target.value as ReportRating | '')} disabled={readOnly || (!canManage && report.status === 'published')}><option value="">Не выбрано</option>{Object.entries(reportRatingLabels).filter(([value]) => value !== 'notStudied' || !commonTeacherQuestionKeys.has(question.key)).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></td>)}<td><span className={`report-status ${report.status}`}>{statusLabels[report.status]}</span></td></tr>)}</tbody></table></div>
       </section>
       {!readOnly && <div className="reports-save-row"><span>{dirtyIds.size ? `Несохранённых изменений: ${dirtyIds.size}` : 'Все изменения сохранены'}</span><button className="primary-button" onClick={() => saveReports()} disabled={busy || !dirtyIds.size}><Save size={16} />{busy ? 'Сохраняем…' : 'Сохранить группу'}</button></div>}
 

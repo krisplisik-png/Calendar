@@ -1,11 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import type { Group, Lesson, Student } from '../types';
-import { calculateReportStats, generateParentReportText, reportStudentsForGroup, reportTemplateForGroup, type ReportingPeriod } from './parentReports';
+import { calculateReportStats, generateParentReportText, reportQuestionsForTemplate, reportStudentsForGroup, reportTemplateForGroup, type ReportingPeriod } from './parentReports';
 
 const stamp = {} as never;
 const period: ReportingPeriod = { id: '2026-2027-midyear', label: 'Первое полугодие', shortLabel: 'Перед Новым годом', start: '2026-09-01', end: '2026-12-31' };
 
 describe('parent reports', () => {
+  it('adds the three common teacher assessments to every curriculum template', () => {
+    const expectedKeys = ['participation', 'independence', 'progress'];
+    const templateIds = [
+      'ff1-semester1', 'ff2-semester1', 'ff-starter-4months', 'go-getter1-semester1',
+      'go-getter1-units5-8', 'go-getter2-semester1', 'prepare2-semester1',
+    ] as const;
+    templateIds.forEach(templateId => {
+      expect(reportQuestionsForTemplate(templateId).slice(-3).map(question => question.key)).toEqual(expectedKeys);
+    });
+    expect(reportQuestionsForTemplate().filter(question => expectedKeys.includes(question.key)).map(question => question.key)).toEqual(expectedKeys);
+  });
+
   it('counts attendance and only actually assigned homework', () => {
     const lesson: Lesson = {
       id: 'lesson', schoolId: 'peakway', groupId: 'group', date: '2026-09-07', startTime: '10:00', endTime: '11:00',
@@ -62,7 +74,11 @@ describe('parent reports', () => {
     const group: Group = {
       id: 'ff1', schoolId: 'peakway', name: 'Пн Чт 10:30', color: '#fff', studentIds: [], createdAt: stamp, updatedAt: stamp,
     };
-    expect(reportTemplateForGroup(group, [], period.id).id).toBe('ff1-semester1');
+    const template = reportTemplateForGroup(group, [], period.id);
+    expect(template.id).toBe('ff1-semester1');
+    expect(template.questions.slice(-3).map(question => question.shortLabel)).toEqual([
+      'Активность на уроке', 'Самостоятельность и уверенность', 'Общий прогресс за период',
+    ]);
     expect(reportTemplateForGroup(group, [], '2026-2027-final').id).toBe('general');
   });
 
@@ -70,11 +86,17 @@ describe('parent reports', () => {
     const text = generateParentReportText({
       studentName: 'Иванов Иван', templateId: 'ff1-semester1',
       stats: { scheduled: 8, attended: 7, homeworkAssigned: 6, homeworkDone: 5, countedFrom: '2026-11-02' },
-      answers: { ff1Unit1: 'excellent', ff1Unit2: 'good', ff1Unit3: 'notStudied', ff1Unit4: 'developing', ff1Unit5: 'attention', ff1Unit6: 'good' },
+      answers: {
+        ff1Unit1: 'excellent', ff1Unit2: 'good', ff1Unit3: 'notStudied', ff1Unit4: 'developing', ff1Unit5: 'attention', ff1Unit6: 'good',
+        participation: 'excellent', independence: 'developing', progress: 'good',
+      },
     });
     expect(text).toContain('What’s this?');
     expect(text).toContain('my/your');
     expect(text).toContain('Профессии');
+    expect(text).toContain('активно включается в задания');
+    expect(text).toContain('становится самостоятельнее и увереннее');
+    expect(text).toContain('хороший стабильный результат');
     expect(text).toContain('не включались в оценивание');
   });
 
