@@ -103,9 +103,38 @@ export const ff2SemesterOneQuestions: ReportQuestion[] = [
   },
 ];
 
+export const goGetterOneSemesterQuestions: ReportQuestion[] = [
+  {
+    key: 'gg1Unit0',
+    shortLabel: 'Get started',
+    label: 'Unit 0 «Get started»: английский в классе и простое приветствие; неопределённый артикль a/an; множественное число существительных; притяжательные прилагательные my/your.',
+  },
+  {
+    key: 'gg1Unit1',
+    shortLabel: 'Семья и друзья',
+    label: 'Unit 1 «Family and friends»: семья, страны, национальности и места; притяжательная форма существительных и местоимения; глагол to be в утвердительной и отрицательной форме; письмо «Я и мои друзья».',
+  },
+  {
+    key: 'gg1Unit2',
+    shortLabel: 'Мои вещи',
+    label: 'Unit 2 «My things»: одежда, личные и любимые вещи; this/that/these/those; to be с прилагательными, вопросы и краткие ответы; притяжательные прилагательные; знаки препинания.',
+  },
+  {
+    key: 'gg1Unit3',
+    shortLabel: 'В доме',
+    label: 'Unit 3 «In the house»: дом, предметы быта и предлоги места; there is/there are в утверждениях, отрицаниях и вопросах; a/an и any; письмо «Моя спальня».',
+  },
+  {
+    key: 'gg1Unit4',
+    shortLabel: 'Обо мне',
+    label: 'Unit 4 «About me»: лицо, волосы, части тела и описание человека; have got в утверждениях, отрицаниях, вопросах и кратких ответах; множественное число и притяжательные прилагательные; письмо «Мой любимый персонаж».',
+  },
+];
+
 const generalTemplate: ReportTemplate = { id: 'general', label: 'Общая оценка прогресса', questions: reportQuestions };
 const ff1SemesterOneTemplate: ReportTemplate = { id: 'ff1-semester1', label: 'Family and Friends 1 · первое полугодие · Units 1–6', questions: ff1SemesterOneQuestions };
 const ff2SemesterOneTemplate: ReportTemplate = { id: 'ff2-semester1', label: 'Family and Friends 2 · первое полугодие · Units 1–6', questions: ff2SemesterOneQuestions };
+const goGetterOneSemesterTemplate: ReportTemplate = { id: 'go-getter1-semester1', label: 'Go Getter 1 · первое полугодие · Units 0–4', questions: goGetterOneSemesterQuestions };
 
 export const reportRatingLabels: Record<ReportRating, string> = {
   excellent: 'Отлично',
@@ -121,6 +150,9 @@ export function reportTemplateForGroup(group: Group | undefined, lessons: Lesson
   if (!group || !periodId.endsWith('-midyear')) return generalTemplate;
   const groupLessons = lessons.filter(lesson => lesson.groupId === group.id);
   const marker = normalizeCourseMarker([group.name, group.course, group.level, ...groupLessons.flatMap(lesson => [lesson.course, lesson.unit])].filter(Boolean).join(' '));
+  const goGetterOneCourse = marker.includes('go getter 1') || marker.includes('gogetter 1') || /(^| )gg ?1($| )/.test(marker);
+  const goGetterOneSchedules = ['пн чт 15:00', 'пн чт 17:00', 'пн чт 18:10'];
+  if (goGetterOneCourse && goGetterOneSchedules.some(schedule => marker.includes(schedule))) return goGetterOneSemesterTemplate;
   const ff2Course = marker.includes('ff2') || marker.includes('family and friends 2') || marker.includes('family & friends 2');
   const ff2Schedules = ['пн чт 9:30', 'ср пт 9:30', 'ср пт 11:50'];
   if (ff2Course || ff2Schedules.some(schedule => marker.includes(schedule))) return ff2SemesterOneTemplate;
@@ -132,6 +164,7 @@ export function reportTemplateForGroup(group: Group | undefined, lessons: Lesson
 export function reportQuestionsForTemplate(templateId?: ReportTemplateId): ReportQuestion[] {
   if (templateId === 'ff1-semester1') return ff1SemesterOneQuestions;
   if (templateId === 'ff2-semester1') return ff2SemesterOneQuestions;
+  if (templateId === 'go-getter1-semester1') return goGetterOneSemesterQuestions;
   return reportQuestions;
 }
 
@@ -312,6 +345,36 @@ const phrases: Record<ReportQuestionKey, Partial<Record<ReportRating, string>>> 
     good: 'Хорошо знает лексику по теме «После школы» и в основном правильно использует дни недели и отрицание в Present Simple. Буквосочетания fl, pl, bl усвоены.',
     developing: 'Постепенно учится рассказывать о занятиях после школы и связывать их с днями недели. В отрицательных предложениях и чтении fl, pl, bl иногда нужна подсказка.',
     attention: 'Рекомендуется повторить занятия после школы, выражения с днями недели, утвердительные и отрицательные предложения в Present Simple и сочетания fl, pl, bl.',
+  },
+  gg1Unit0: {
+    excellent: 'Уверенно использует простые приветствия и английские фразы для работы в классе. Правильно выбирает a/an, образует множественное число существительных и употребляет my/your.',
+    good: 'Хорошо понимает простые приветствия и основную лексику классного общения. В большинстве заданий правильно использует a/an, множественное число и my/your.',
+    developing: 'Постепенно осваивает приветствия и английский в классе. При выборе a/an, образовании множественного числа и использовании my/your иногда требуется подсказка.',
+    attention: 'Стоит повторить простые приветствия, классные инструкции, артикли a/an, множественное число существительных и my/your.',
+  },
+  gg1Unit1: {
+    excellent: 'Уверенно говорит о семье и друзьях, называет страны, национальности и места. Правильно использует притяжательную форму существительных и глагол to be в утвердительных и отрицательных предложениях; умеет написать короткий связный текст о себе и друзьях.',
+    good: 'Хорошо знает лексику по темам «Семья и друзья», страны и национальности. В основном правильно использует притяжательные формы и глагол to be, соблюдает заглавные буквы в письме.',
+    developing: 'Лексика по теме семьи, стран и национальностей постепенно закрепляется. В притяжательных формах, выборе формы to be и письменном рассказе иногда нужна помощь.',
+    attention: 'Рекомендуется повторить семью, страны, национальности и места, притяжательную форму существительных, формы to be и правила использования заглавных букв.',
+  },
+  gg1Unit2: {
+    excellent: 'Уверенно называет одежду и личные вещи, правильно различает this/that/these/those и строит вопросы с глаголом to be и краткие ответы. Хорошо использует притяжательные прилагательные и знаки препинания.',
+    good: 'Хорошо знает лексику по теме «Мои вещи» и в основном правильно использует this/that/these/those, to be с прилагательными и краткие ответы. Письменные задания выполняет аккуратно.',
+    developing: 'Постепенно осваивает названия одежды и вещей. При выборе this/that/these/those, построении вопросов с to be и расстановке знаков препинания иногда требуется подсказка.',
+    attention: 'Стоит повторить одежду и личные вещи, различие this/that/these/those, вопросы и краткие ответы с to be, притяжательные прилагательные и пунктуацию.',
+  },
+  gg1Unit3: {
+    excellent: 'Уверенно описывает дом и предметы быта, правильно использует предлоги места и конструкции there is/there are в утверждениях, отрицаниях и вопросах. Хорошо различает a/an и any и умеет описать свою комнату письменно.',
+    good: 'Хорошо знает лексику по теме «В доме» и предлоги места. В большинстве заданий правильно использует there is/there are, a/an и any; письменное описание комнаты получается понятным.',
+    developing: 'Лексика по теме дома постепенно закрепляется. В конструкциях there is/there are, предлогах места и выборе a/an или any иногда нужна помощь.',
+    attention: 'Рекомендуется повторить дом и предметы быта, предлоги места, все формы there is/there are, а также различие a/an и any.',
+  },
+  gg1Unit4: {
+    excellent: 'Уверенно описывает внешность и части тела, правильно использует have got в утверждениях, отрицаниях, вопросах и кратких ответах. Хорошо применяет множественное число и притяжательные прилагательные и умеет написать связный текст о любимом персонаже.',
+    good: 'Хорошо знает лексику по темам «Лицо», «Волосы» и «Части тела». В основном правильно использует have got, множественное число и притяжательные прилагательные; письменный текст делит на понятные части.',
+    developing: 'Постепенно учится описывать внешность и персонажей. В формах have got, множественном числе, притяжательных прилагательных и построении письменного текста иногда требуется подсказка.',
+    attention: 'Стоит повторить лексику по внешности и частям тела, все формы have got, множественное число, притяжательные прилагательные и деление текста на абзацы.',
   },
 };
 

@@ -99,4 +99,32 @@ describe('parent reports', () => {
     expect(text).toContain('What/When have we got');
     expect(text).toContain('не включались в оценивание');
   });
+
+  it('uses Go Getter 1 only for the listed schedules, including both parallel 15:00 groups', () => {
+    const selected: Group[] = [
+      { id: 'gg1-room-1', teacherId: 'teacher-a', schoolId: 'peakway', name: 'Пн Чт 15:00', course: 'Go Getter 1', color: '#fff', studentIds: [], createdAt: stamp, updatedAt: stamp },
+      { id: 'gg1-room-2', teacherId: 'teacher-b', schoolId: 'peakway', name: 'GG1 Пн Чт 15:00', course: 'Go Getter 1', color: '#fff', studentIds: [], createdAt: stamp, updatedAt: stamp },
+      { id: 'gg1-17', schoolId: 'peakway', name: 'Пн Чт 17:00', course: 'Go Getter 1', color: '#fff', studentIds: [], createdAt: stamp, updatedAt: stamp },
+      { id: 'gg1-1810', schoolId: 'peakway', name: 'Пн Чт 18:10', course: 'GG1', color: '#fff', studentIds: [], createdAt: stamp, updatedAt: stamp },
+    ];
+    selected.forEach(group => expect(reportTemplateForGroup(group, [], period.id).id).toBe('go-getter1-semester1'));
+
+    const otherSchedule: Group = { id: 'other-gg1', schoolId: 'peakway', name: 'Вт Пт 16:00', course: 'Go Getter 1', color: '#fff', studentIds: [], createdAt: stamp, updatedAt: stamp };
+    const otherCourseAtSameTime: Group = { id: 'other-course', schoolId: 'peakway', name: 'Пн Чт 15:00', course: 'Prepare', color: '#fff', studentIds: [], createdAt: stamp, updatedAt: stamp };
+    expect(reportTemplateForGroup(otherSchedule, [], period.id).id).toBe('general');
+    expect(reportTemplateForGroup(otherCourseAtSameTime, [], period.id).id).toBe('general');
+  });
+
+  it('builds a detailed Go Getter 1 report for Units 0–4', () => {
+    const text = generateParentReportText({
+      studentName: 'Иванов Иван', templateId: 'go-getter1-semester1',
+      stats: { scheduled: 14, attended: 13, homeworkAssigned: 10, homeworkDone: 9, countedFrom: '2026-09-01' },
+      answers: { gg1Unit0: 'good', gg1Unit1: 'excellent', gg1Unit2: 'developing', gg1Unit3: 'attention', gg1Unit4: 'notStudied' },
+    });
+    expect(text).toContain('a/an');
+    expect(text).toContain('глагол to be');
+    expect(text).toContain('this/that/these/those');
+    expect(text).toContain('there is/there are');
+    expect(text).toContain('не включались в оценивание');
+  });
 });

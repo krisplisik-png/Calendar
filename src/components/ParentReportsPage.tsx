@@ -175,7 +175,7 @@ export function ParentReportsPage({ profile, currentUserId, groups, lessons, stu
           <label>Рекомендация<textarea value={selected.recommendation} onChange={event => updateReport(selected.id, { recommendation: event.target.value })} placeholder="Например: повторить вопросы и отрицания в Present Simple" disabled={!canManage} /></label>
         </div>
         <div className="report-preview"><div><FileText size={18} /><h3>Готовый текст для родителя</h3></div><p>{selected.generatedText}</p></div>
-        {!selectedComplete && <div className="report-warning">Преподавателю нужно заполнить все шесть оценок перед публикацией.</div>}
+        {!selectedComplete && <div className="report-warning">Преподавателю нужно заполнить все оценки по разделам ({questions.length}) перед публикацией.</div>}
         {!selectedControlValid && <div className="report-warning">Проверьте баллы контрольной: результат не может превышать максимальный балл.</div>}
         {!readOnly && <footer>{selectedEditable && <button className="ghost-button" onClick={() => saveReports([selected])} disabled={busy}><Save size={16} />Сохранить</button>}{!canManage && selected.status !== 'published' && <button className="primary-button" onClick={() => markReady(selected)} disabled={busy || !selectedComplete}><CheckCircle2 size={16} />Передать на проверку</button>}{canManage && <button className="primary-button" onClick={() => publish(selected)} disabled={busy || !selectedComplete || !selectedControlValid}><Send size={16} />Опубликовать родителю</button>}</footer>}
       </section>}
