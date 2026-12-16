@@ -290,7 +290,9 @@ export function reportTemplateForGroup(group: Group | undefined, lessons: Lesson
   const marker = normalizeCourseMarker([group.name, group.course, group.level, ...groupLessons.flatMap(lesson => [lesson.course, lesson.unit, lessonScheduleMarker(lesson)])].filter(Boolean).join(' '));
   const familyFriendsStarterCourse = marker.includes('family and friends starter') || marker.includes('family & friends starter') || marker.includes('ff starter') || /(^| )ffs($| )/.test(marker);
   const familyFriendsStarterSchedules = ['ср пт 15:00', 'сб 12:30', 'суббота 12:30', 'субботам 12:30'];
-  if (familyFriendsStarterCourse && familyFriendsStarterSchedules.some(schedule => marker.includes(schedule))) return familyFriendsStarterTemplate;
+  const superSafariSaturday = marker.includes('super safari')
+    && ['сб 12:30', 'суббота 12:30', 'субботам 12:30'].some(schedule => marker.includes(schedule));
+  if ((familyFriendsStarterCourse && familyFriendsStarterSchedules.some(schedule => marker.includes(schedule))) || superSafariSaturday) return familyFriendsStarterTemplate;
   const prepareTwoCourse = marker.includes('prepare 2') || marker.includes('prepare2') || /(^| )prep ?2($| )/.test(marker);
   if (prepareTwoCourse && marker.includes('ср пт 17:00')) return prepareTwoSemesterTemplate;
   const goGetterTwoCourse = marker.includes('go getter 2') || marker.includes('gogetter 2') || /(^| )gg ?2($| )/.test(marker);
