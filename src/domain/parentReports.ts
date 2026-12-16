@@ -297,7 +297,10 @@ export function reportTemplateForGroup(group: Group | undefined, lessons: Lesson
   const goGetterTwoSchedules = ['пн чт 16:00', 'ср пт 16:00'];
   if (goGetterTwoCourse && goGetterTwoSchedules.some(schedule => marker.includes(schedule))) return goGetterTwoSemesterTemplate;
   const goGetterOneCourse = marker.includes('go getter 1') || marker.includes('gogetter 1') || /(^| )gg ?1($| )/.test(marker);
-  const goGetterOneLaterNamedSchedule = marker.includes('пн чт 18:50')
+  const goGetterOnePartTwoCourse = marker.includes('go getter 1 part 2') || marker.includes('gogetter 1 part 2') || marker.includes('gg1 part 2');
+  const goGetterOneLaterNamedSchedule = goGetterOnePartTwoCourse
+    || marker.includes('пн чт 18:50')
+    || marker.includes('пн чт 18:55')
     || (group.kind === 'pair' && ['сб 11:30', 'суббота 11:30', 'субботам 11:30'].some(schedule => marker.includes(schedule)));
   const goGetterOneLaterCourseSchedule = marker.includes('пн чт 14:00') && marker.includes('алина');
   if (goGetterOneLaterNamedSchedule || (goGetterOneCourse && goGetterOneLaterCourseSchedule)) return goGetterOneLaterTemplate;
