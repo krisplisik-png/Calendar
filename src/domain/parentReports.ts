@@ -297,10 +297,10 @@ export function reportTemplateForGroup(group: Group | undefined, lessons: Lesson
   const goGetterTwoSchedules = ['пн чт 16:00', 'ср пт 16:00'];
   if (goGetterTwoCourse && goGetterTwoSchedules.some(schedule => marker.includes(schedule))) return goGetterTwoSemesterTemplate;
   const goGetterOneCourse = marker.includes('go getter 1') || marker.includes('gogetter 1') || /(^| )gg ?1($| )/.test(marker);
-  const goGetterOneLaterSchedule = marker.includes('пн чт 18:50')
-    || marker.includes('сб 11:30')
-    || (marker.includes('пн чт 14:00') && marker.includes('алина'));
-  if (goGetterOneCourse && goGetterOneLaterSchedule) return goGetterOneLaterTemplate;
+  const goGetterOneLaterNamedSchedule = marker.includes('пн чт 18:50')
+    || (group.kind === 'pair' && ['сб 11:30', 'суббота 11:30', 'субботам 11:30'].some(schedule => marker.includes(schedule)));
+  const goGetterOneLaterCourseSchedule = marker.includes('пн чт 14:00') && marker.includes('алина');
+  if (goGetterOneLaterNamedSchedule || (goGetterOneCourse && goGetterOneLaterCourseSchedule)) return goGetterOneLaterTemplate;
   const goGetterOneSchedules = ['пн чт 15:00', 'пн чт 17:00', 'пн чт 18:10'];
   if (goGetterOneCourse && goGetterOneSchedules.some(schedule => marker.includes(schedule))) return goGetterOneSemesterTemplate;
   const ff2Course = marker.includes('ff2') || marker.includes('family and friends 2') || marker.includes('family & friends 2');
