@@ -238,7 +238,7 @@ describe('parent reports', () => {
     };
     const selected: Group[] = [
       { id: 'gg1-1855', schoolId: 'peakway', name: 'GO getter 1 Part 2 пн чт 18:55', kind: 'group', color: '#fff', studentIds: [], createdAt: stamp, updatedAt: stamp },
-      { id: 'gg1-pair', schoolId: 'peakway', name: 'Иванов Иван и Петров Пётр', kind: 'pair', level: 'Сб 11:30', color: '#fff', studentIds: [], createdAt: stamp, updatedAt: stamp },
+      { id: 'gg1-pair', schoolId: 'peakway', name: 'Казанцев Артем и Меркучев Никита', kind: 'pair', color: '#fff', studentIds: [], createdAt: stamp, updatedAt: stamp },
     ];
     expect(reportTemplateForGroup(alina, [alinaLesson], period.id).id).toBe('go-getter1-units5-8');
     selected.forEach(group => {
