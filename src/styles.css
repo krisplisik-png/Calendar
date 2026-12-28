@@ -1,5 +1,19 @@
 :root { font-family: Manrope, Inter, system-ui, sans-serif; color: #19191d; background: #eee9ff; font-synthesis: none; }
 * { box-sizing: border-box; }
+.report-learning-note {
+  display: grid;
+  gap: 5px;
+  padding: 11px 13px;
+  border: 1px solid #e8d8ae;
+  border-radius: 10px;
+  background: #fff8e9;
+  color: #594524;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.report-preview .report-learning-note {
+  margin-top: 11px;
+}
 .reports-template-intro {
   margin: 0;
   color: #625d68;

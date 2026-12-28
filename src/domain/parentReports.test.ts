@@ -1,11 +1,31 @@
 import { describe, expect, it } from 'vitest';
 import type { Group, Lesson, Student } from '../types';
-import { calculateReportStats, generateParentReportText, reportQuestionsForTemplate, reportStudentsForGroup, reportTemplateForGroup, type ReportingPeriod } from './parentReports';
+import { calculateReportStats, generateParentReportText, reportLearningNote, reportQuestionsForTemplate, reportStudentsForGroup, reportTemplateForGroup, type ReportingPeriod } from './parentReports';
 
 const stamp = {} as never;
 const period: ReportingPeriod = { id: '2026-2027-midyear', label: 'Первое полугодие', shortLabel: 'Перед Новым годом', start: '2026-09-01', end: '2026-12-31' };
 
 describe('parent reports', () => {
+  it('only adds an attendance note when the missed share is strictly above 25%', () => {
+    const stats = { scheduled: 20, attended: 15, homeworkAssigned: 0, homeworkDone: 0 };
+    expect(reportLearningNote(stats)).toBeUndefined();
+    expect(reportLearningNote({ ...stats, attended: 16 })).toBeUndefined();
+    expect(reportLearningNote({ ...stats, scheduled: 0, attended: 0 })).toBeUndefined();
+    expect(reportLearningNote({ ...stats, scheduled: 101, attended: 75 })).toContain('посещение 75 из 101 занятий');
+  });
+
+  it('reports unfinished assigned homework and combines both notes when needed', () => {
+    const stats = { scheduled: 20, attended: 20, homeworkAssigned: 8, homeworkDone: 8 };
+    expect(reportLearningNote(stats)).toBeUndefined();
+    const note = reportLearningNote({ ...stats, homeworkDone: 0 });
+    expect(note).toContain('выполнение 0 из 8');
+    expect(note).not.toContain('посещение');
+    const combined = reportLearningNote({ ...stats, attended: 14, homeworkDone: 7 });
+    expect(combined).toContain('посещение 14 из 20');
+    expect(combined).toContain('выполнение 7 из 8');
+    expect(combined).toContain('материал может закрепляться медленнее');
+  });
+
   it('adds the three common teacher assessments to every curriculum template', () => {
     const expectedKeys = ['participation', 'independence', 'progress'];
     const templateIds = [

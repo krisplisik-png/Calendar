@@ -7,6 +7,7 @@ import {
   reportStudentsForGroup, reportingPeriods, superSafariSkills,
 } from '../domain/parentReports';
 import { humanizeFirebaseError } from '../lib/errors';
+import { ReportLearningNote } from './ReportLearningNote';
 
 const statusLabels: Record<ParentReportStatus, string> = { draft: 'Черновик', ready: 'Готов к проверке', published: 'Опубликован' };
 const normalizeName = (value: string) => value.trim().replace(/\s+/g, ' ').toLocaleLowerCase('ru').replaceAll('ё', 'е');
@@ -241,7 +242,11 @@ export function ParentReportsPage({ profile, currentUserId, groups, lessons, stu
           <label>Ошибки или сложности<textarea value={selected.controlNotes} onChange={event => updateReport(selected.id, { controlNotes: event.target.value })} placeholder="Например: грамматические ошибки в Present Simple" disabled={!canManage} /></label>
           <label>Рекомендация<textarea value={selected.recommendation} onChange={event => updateReport(selected.id, { recommendation: event.target.value })} placeholder="Например: повторить вопросы и отрицания в Present Simple" disabled={!canManage} /></label>
         </div>
-        <div className="report-preview"><div><FileText size={18} /><h3>Готовый текст для родителя</h3></div><p>{selected.generatedText}</p></div>
+        <div className="report-preview">
+          <div><FileText size={18} /><h3>Готовый текст для родителя</h3></div>
+          <ReportLearningNote stats={selected.stats} />
+          <p>{selected.generatedText}</p>
+        </div>
         {!selectedComplete && <div className="report-warning">{skills.length
           ? 'Перед публикацией заполните оценки по темам и общим пунктам и поставьте отметку в каждой строке таблицы навыков.'
           : `Преподавателю нужно заполнить все оценки по разделам (${questions.length}) перед публикацией.`}</div>}

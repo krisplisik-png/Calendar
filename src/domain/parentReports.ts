@@ -749,6 +749,24 @@ const phrases: Record<ReportQuestionKey, Partial<Record<ReportRating, string>>> 
   },
 };
 
+export function reportLearningNote(stats: ParentReportStats): string | undefined {
+  const { scheduled, attended, homeworkAssigned, homeworkDone } = stats;
+  const lowAttendance = scheduled > 0 && attended * 4 < scheduled * 3;
+  const incompleteHomework = homeworkAssigned > 0 && homeworkDone < homeworkAssigned;
+  if (!lowAttendance && !incompleteHomework) return undefined;
+
+  const observations: string[] = [];
+  if (lowAttendance) observations.push(`В журнале отмечено посещение ${attended} из ${scheduled} занятий.`);
+  if (incompleteHomework) observations.push(`В журнале отмечено выполнение ${homeworkDone} из ${homeworkAssigned} заданных домашних работ.`);
+
+  const advice = lowAttendance && incompleteHomework
+    ? 'При пропусках занятий и нерегулярной домашней практике материал может закрепляться медленнее. Регулярное посещение и выполнение домашних заданий помогут увереннее двигаться дальше.'
+    : lowAttendance
+      ? 'После пропусков бывает сложнее усваивать новые темы. По возможности посещайте занятия регулярно, а после пропуска уделите немного времени повторению.'
+      : 'Когда домашняя практика нерегулярна, материал закрепляется медленнее. Попробуйте выделять немного времени между уроками на домашние задания, чтобы увереннее применять пройденное.';
+  return [...observations, advice].join(' ');
+}
+
 export function generateParentReportText(input: {
   studentName: string;
   templateId?: ReportTemplateId;
