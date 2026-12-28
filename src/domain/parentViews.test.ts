@@ -1,8 +1,20 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { Group, Lesson, PublicParentReport, Student } from '../types';
-import { buildParentLessons, findIndividualStudent, generateParentToken, mergePublishedParentReports, parentStudentView } from './parentViews';
+import type { Group, Lesson, ParentLessonView, PublicParentReport, Student } from '../types';
+import { buildParentLessons, findIndividualStudent, generateParentToken, individualReportSourcesForStudent, mergePublishedParentReports, parentStudentView } from './parentViews';
 
 describe('parent views', () => {
+  it('finds an individual report from the linked child’s schedule on an older family link', () => {
+    const lesson: ParentLessonView = {
+      id: 'lesson', lessonId: 'original-lesson', occurrenceDate: '2026-12-28', studentIds: ['child'],
+      date: '2026-12-28', startTime: '14:00', endTime: '14:45', status: 'scheduled',
+      commentKeyByStudentId: { child: 'individual_lesson-group', other: 'individual_another-group' },
+    };
+    const student = { id: 'child', fullName: 'Иванова Анна' };
+    const sources = [{ groupId: 'lesson-group', studentId: 'individual_lesson-group' }];
+    expect(individualReportSourcesForStudent(student, [lesson, lesson])).toEqual(sources);
+    expect(individualReportSourcesForStudent({ ...student, individualReportSources: sources }, [lesson])).toEqual(sources);
+    expect(individualReportSourcesForStudent({ id: 'other', fullName: 'Другой ученик' }, [lesson])).toEqual([]);
+  });
   it('links an individual report saved under a roster ID to the correct family view', () => {
     const stamp = {} as never;
     const group: Group = { id: 'individual', schoolId: 'school', name: 'Иванова Анна', kind: 'individual', color: '', studentIds: [], createdAt: stamp, updatedAt: stamp };

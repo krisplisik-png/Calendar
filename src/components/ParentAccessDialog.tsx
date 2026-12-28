@@ -181,7 +181,7 @@ export function ParentAccessDialog({ students, groups, lessons, access, syncing,
     setOperationError('');
     try {
       await onCreateIndividualLink(group.id);
-      setNotice(`Персональная ссылка для ${group.name} готова. Теперь её можно скопировать или открыть.`);
+      setNotice(`Данные персональной ссылки для ${group.name} обновлены. Ссылку можно открыть или скопировать.`);
     } catch (error) {
       setOperationError(error instanceof Error ? error.message : String(error));
     } finally {
@@ -326,6 +326,7 @@ export function ParentAccessDialog({ students, groups, lessons, access, syncing,
             {token ? <>
               <button type="button" title="Скопировать" onClick={() => copyLegacy(token)}><Copy size={16} /></button>
               <button type="button" title="Открыть" onClick={() => window.open(urlFor(token), '_blank', 'noopener,noreferrer')}><ExternalLink size={16} /></button>
+              {!readOnly && <button type="button" title="Обновить данные ссылки" aria-label="Обновить данные ссылки" disabled={busy} onClick={() => createIndividualLink(group)}><RefreshCw size={16} /></button>}
             </> : <button type="button" title="Создать персональную ссылку" aria-label="Создать персональную ссылку" disabled={busy} onClick={() => createIndividualLink(group)}><Link2 size={16} /></button>}
           </article>)}
           {!filteredSimpleLinks.length && !individualLinks.length && <p className="journal-empty">{simpleSearch ? 'Ребёнок с таким именем пока не найден в расписании.' : 'Добавьте занятие, чтобы ученик появился в списке.'}</p>}

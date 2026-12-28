@@ -602,7 +602,15 @@ export async function ensureIndividualParentLink(schoolId: string, groupId: stri
   const existing = data.accesses.find(item => item.active && item.studentIds.length === 1 && item.studentIds[0] === student.id);
   if (existing) {
     const month = DateTime.now().setZone('Asia/Yekaterinburg').startOf('month');
-    await writeParentViews(schoolId, effectiveData, [existing], [-1, 0, 1].map(offset => month.plus({ months: offset }).toFormat('yyyy-MM')));
+    const nearbyMonths = [-1, 0, 1].map(offset => month.plus({ months: offset }).toFormat('yyyy-MM'));
+    const { root, lessonsByMonth } = parentViewContent(schoolId, effectiveData, existing.studentIds, nearbyMonths, parentMonthKeys());
+    const batch = writeBatch(db);
+    const viewRef = doc(db, 'parentViews', existing.token);
+    batch.set(viewRef, root, { merge: true });
+    nearbyMonths.forEach(monthKey => batch.set(doc(viewRef, 'months', monthKey), {
+      month: monthKey, lessons: lessonsByMonth[monthKey], updatedAt: serverTimestamp(),
+    }));
+    await batch.commit();
     return existing.token;
   }
   return (await createParentAccessWithView(schoolId, [student.id], effectiveData)).token;

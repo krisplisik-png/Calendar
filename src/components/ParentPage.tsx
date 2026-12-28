@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { DateTime } from 'luxon';
 import { getParentMonth, getParentView, getPublicLessonFeedback, subscribeToPublicParentReports, subscribeToPublicStudentReports } from '../data/firestore';
 import { summarizeHomeworkResults } from '../domain/lessonProgress';
-import { mergePublishedParentReports } from '../domain/parentViews';
+import { individualReportSourcesForStudent, mergePublishedParentReports } from '../domain/parentViews';
 import type { ParentLessonView, ParentMonthView, ParentView, PublicParentReport } from '../types';
 import { ParentFeedbackReports } from './ParentFeedbackReports';
 
@@ -46,6 +46,9 @@ export function ParentPage({ token }: { token: string }) {
   const [reports, setReports] = useState<PublicParentReport[]>([]);
   const [error, setError] = useState('');
   const student = view?.students.find(item => item.id === studentId);
+  const individualSources = useMemo(() => student
+    ? individualReportSourcesForStudent(student, [...(view?.currentLessons ?? []), ...(monthData?.lessons ?? [])])
+    : [], [student, view?.currentLessons, monthData?.lessons]);
 
   useEffect(() => {
     let active = true;
@@ -103,11 +106,11 @@ export function ParentPage({ token }: { token: string }) {
     };
     const unsubscribers = [
       subscribeToPublicStudentReports(student.id, items => update(0, items), () => update(0, [])),
-      ...(student.individualReportSources ?? []).map(({ groupId, studentId }, index) =>
+      ...individualSources.map(({ groupId, studentId }, index) =>
         subscribeToPublicParentReports(groupId, studentId, items => update(index + 1, items), () => update(index + 1, []))),
     ];
     return () => unsubscribers.forEach(unsubscribe => unsubscribe());
-  }, [student]);
+  }, [student, individualSources]);
   const lessons = useMemo(() => (monthData?.lessons ?? []).filter(item => !studentId || item.studentIds.includes(studentId)), [monthData, studentId]);
   useEffect(() => {
     let active = true;

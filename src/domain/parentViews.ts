@@ -37,6 +37,20 @@ export function mergePublishedParentReports(reports: PublicParentReport[]): Publ
   return [...byGroupAndPeriod.values()].sort((a, b) => b.periodEnd.localeCompare(a.periodEnd) || b.publishedAt.localeCompare(a.publishedAt));
 }
 
+export function individualReportSourcesForStudent(student: ParentStudent, lessons: ParentLessonView[]) {
+  const sources = [...(student.individualReportSources ?? [])];
+  for (const lesson of lessons) {
+    if (!lesson.studentIds.includes(student.id)) continue;
+    const rosterId = lesson.commentKeyByStudentId?.[student.id];
+    if (!rosterId?.startsWith('individual_')) continue;
+    const groupId = rosterId.slice('individual_'.length);
+    if (groupId && !sources.some(source => source.groupId === groupId && source.studentId === rosterId)) {
+      sources.push({ groupId, studentId: rosterId });
+    }
+  }
+  return sources;
+}
+
 export function generateParentToken(): string {
   const bytes = new Uint8Array(32);
   crypto.getRandomValues(bytes);
