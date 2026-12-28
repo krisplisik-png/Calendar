@@ -160,6 +160,47 @@ describe('parent reports', () => {
     expect(text).not.toContain('два месяца');
   });
 
+  it('selects the Super Safari topics for Monday and Thursday at 18:00 in the first semester', () => {
+    const group: Group = {
+      id: 'safari', schoolId: 'peakway', name: 'Super Safari по пн и чт в 18:00', color: '#fff',
+      studentIds: [], createdAt: stamp, updatedAt: stamp,
+    };
+    const expectedTopics = ['My classroom', 'My family', 'My face', 'My toys'];
+    const template = reportTemplateForGroup(group, [], period.id);
+    expect(template.id).toBe('super-safari-semester1');
+    expect(template.intro).toContain('Hello!');
+    expect(template.questions.slice(0, 4).map(question => question.shortLabel)).toEqual(expectedTopics);
+    expect(template.questions.slice(4).map(question => question.key)).toEqual(['participation', 'independence', 'progress']);
+
+    const lessons: Lesson[] = ['2026-09-07', '2026-09-10'].map(date => ({
+      id: date, schoolId: 'peakway', groupId: group.id, date, startTime: '18:00', endTime: '19:00',
+      createdAt: stamp, updatedAt: stamp,
+    }));
+    expect(reportTemplateForGroup({ ...group, name: 'SuperSafari' }, lessons, period.id).id).toBe(template.id);
+    expect(reportTemplateForGroup({ ...group, name: 'SuperSafari' }, lessons.slice(0, 1), period.id).id).toBe('general');
+    expect(reportTemplateForGroup({ ...group, name: 'Super Safari сб 12:30' }, [], period.id).id).toBe('ff-starter-4months');
+    expect(reportTemplateForGroup({ ...group, name: 'Пн Чт 18:00' }, lessons, period.id).id).toBe('general');
+    expect(reportTemplateForGroup(group, lessons, '2026-2027-final').id).toBe('general');
+  });
+
+  it('includes Super Safari topic feedback, skill marks and comments in the parent report text', () => {
+    const text = generateParentReportText({
+      studentName: 'Иванов Иван', templateId: 'super-safari-semester1',
+      stats: { scheduled: 10, attended: 9, homeworkAssigned: 6, homeworkDone: 5 },
+      answers: { superSafariUnit1: 'excellent', superSafariUnit2: 'good', superSafariUnit3: 'developing', superSafariUnit4: 'attention' },
+      skillAssessments: {
+        teamwork: { status: 'demonstrated', comment: 'Делится карточками.' },
+        focus: { status: 'inProgress', comment: '' },
+      },
+    });
+    expect(text).toContain('Stand up и Sit down');
+    expect(text).toContain('This is my…');
+    expect(text).toContain('частей лица');
+    expect(text).toContain('I’ve got a…');
+    expect(text).toContain('Работа с одноклассниками — проявляет. Делится карточками.');
+    expect(text).toContain('Концентрация — в процессе.');
+  });
+
   it('uses the Prepare 2 semester template only for the Wednesday-Friday 17:00 group', () => {
     const selected: Group = {
       id: 'prepare2-selected', schoolId: 'peakway', name: 'Ср Пт 17:00', course: 'Prepare 2', color: '#fff', studentIds: [], createdAt: stamp, updatedAt: stamp,

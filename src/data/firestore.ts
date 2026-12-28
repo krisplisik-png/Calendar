@@ -258,13 +258,19 @@ export async function saveParentReport(report: ParentReport) {
   const savedAnswers = Object.entries(saved?.answers ?? {}).sort(([left], [right]) => left.localeCompare(right));
   const answersMatch = expectedAnswers.length === savedAnswers.length
     && expectedAnswers.every(([key, value], index) => savedAnswers[index]?.[0] === key && savedAnswers[index]?.[1] === value);
+  const expectedSkills = report.skillAssessments ?? {};
+  const savedSkills = saved?.skillAssessments ?? {};
+  const skillKeys = Object.keys(expectedSkills) as (keyof typeof expectedSkills)[];
+  const skillsMatch = Object.keys(savedSkills).length === skillKeys.length && skillKeys.every(key =>
+    savedSkills[key]?.status === expectedSkills[key]?.status && savedSkills[key]?.comment === expectedSkills[key]?.comment);
   if (!saved
     || saved.schoolId !== report.schoolId
     || saved.groupId !== report.groupId
     || saved.studentId !== report.studentId
     || saved.teacherId !== report.teacherId
     || saved.status !== report.status
-    || !answersMatch) {
+    || !answersMatch
+    || !skillsMatch) {
     throw new Error('Firebase не подтвердил сохранение оценок отчёта. Не закрывайте страницу и попробуйте сохранить ещё раз.');
   }
 }

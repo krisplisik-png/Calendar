@@ -107,6 +107,7 @@ export type ReportQuestionKey =
   | 'gg2Unit0' | 'gg2Unit1' | 'gg2Unit2' | 'gg2Unit3' | 'gg2Unit4'
   | 'prepare2Unit0' | 'prepare2Unit1' | 'prepare2Unit2' | 'prepare2Unit3'
   | 'prepare2Unit4' | 'prepare2Unit5' | 'prepare2Unit6'
+  | 'superSafariUnit1' | 'superSafariUnit2' | 'superSafariUnit3' | 'superSafariUnit4'
   | 'ffStarterCommunication' | 'ffStarterInstructions' | 'ffStarterVocabulary'
   | 'ffStarterSpeaking' | 'ffStarterPhonics' | 'ffStarterReadingWriting';
 export type ReportTemplateId =
@@ -114,11 +115,20 @@ export type ReportTemplateId =
   | 'ff1-semester1'
   | 'ff2-semester1'
   | 'ff-starter-4months'
+  | 'super-safari-semester1'
   | 'go-getter1-semester1'
   | 'go-getter1-units5-8'
   | 'go-getter2-semester1'
   | 'prepare2-semester1';
 export type ParentReportStatus = 'draft' | 'ready' | 'published';
+export type SuperSafariSkillKey = 'participation' | 'teamwork' | 'independence' | 'instructions' | 'focus';
+
+export interface ReportSkillAssessment {
+  status: 'demonstrated' | 'inProgress' | null;
+  comment: string;
+}
+
+export type ReportSkillAssessments = Partial<Record<SuperSafariSkillKey, ReportSkillAssessment>>;
 
 export interface ParentReportStats {
   scheduled: number;
@@ -143,6 +153,7 @@ export interface ParentReport {
   teacherId: string;
   templateId?: ReportTemplateId;
   answers: Partial<Record<ReportQuestionKey, ReportRating>>;
+  skillAssessments?: ReportSkillAssessments;
   teacherComment: string;
   controlEarned?: number | null;
   controlMax?: number | null;

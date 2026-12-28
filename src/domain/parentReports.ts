@@ -1,5 +1,5 @@
 import { DateTime } from 'luxon';
-import type { Group, Lesson, ParentReportStats, ReportQuestionKey, ReportRating, ReportTemplateId, Student } from '../types';
+import type { Group, Lesson, ParentReportStats, ReportQuestionKey, ReportRating, ReportSkillAssessments, ReportTemplateId, Student, SuperSafariSkillKey } from '../types';
 import { expandLessonOccurrences } from './recurrence';
 
 export interface ReportingPeriod {
@@ -26,7 +26,23 @@ export interface ReportTemplate {
   id: ReportTemplateId;
   label: string;
   questions: ReportQuestion[];
+  intro?: string;
 }
+
+export const superSafariSkills: { key: SuperSafariSkillKey; title: string; description: string }[] = [
+  { key: 'participation', title: 'Участие в уроке', description: 'Активно участвует во всех этапах урока: поёт песни из Super Safari, слушает истории, играет в игры.' },
+  { key: 'teamwork', title: 'Работа с одноклассниками', description: 'Работает в парах, делится материалами и соблюдает очерёдность.' },
+  { key: 'independence', title: 'Самостоятельная работа', description: 'Самостоятельно выполняет задания в рабочей тетради и на карточках, когда это требуется.' },
+  { key: 'instructions', title: 'Инструкции на английском', description: 'Следует инструкциям преподавателя на английском: Stand up, Point to…, Show me…, Listen and circle.' },
+  { key: 'focus', title: 'Концентрация', description: 'Сохраняет внимание на задании в течение 7–10 минут.' },
+];
+
+const superSafariQuestions: ReportQuestion[] = [
+  { key: 'superSafariUnit1', shortLabel: 'My classroom', label: 'My classroom: узнаёт и называет pencil, chair, bag, book, desk, rubber. Выполняет команды Stand up и Sit down.' },
+  { key: 'superSafariUnit2', shortLabel: 'My family', label: 'My family: называет членов семьи (mum, dad, grandma, grandpa, sister, brother) и представляет их с помощью This is my…' },
+  { key: 'superSafariUnit3', shortLabel: 'My face', label: 'My face: называет eyes, ears, nose, mouth, teeth, face. Описывает эмоции с помощью I’m / You’re happy/sad.' },
+  { key: 'superSafariUnit4', shortLabel: 'My toys', label: 'My toys: называет ball, kite, rope, teddy, doll, plane. Рассказывает, какая у него игрушка, с помощью I’ve got a…' },
+];
 
 export const reportQuestions: ReportQuestion[] = [
   { key: 'participation', label: 'Насколько ребёнок включается в задания, отвечает и участвует в диалогах?', shortLabel: 'Активность на уроке' },
@@ -261,6 +277,12 @@ const generalTemplate: ReportTemplate = { id: 'general', label: 'Общая оц
 const ff1SemesterOneTemplate: ReportTemplate = { id: 'ff1-semester1', label: 'Family and Friends 1 · первое полугодие · Units 1–6', questions: withCommonTeacherQuestions(ff1SemesterOneQuestions) };
 const ff2SemesterOneTemplate: ReportTemplate = { id: 'ff2-semester1', label: 'Family and Friends 2 · первое полугодие · Units 1–6', questions: withCommonTeacherQuestions(ff2SemesterOneQuestions) };
 const familyFriendsStarterTemplate: ReportTemplate = { id: 'ff-starter-4months', label: 'Family and Friends Starter · результаты за 4 месяца', questions: withCommonTeacherQuestions(familyFriendsStarterQuestions) };
+const superSafariTemplate: ReportTemplate = {
+  id: 'super-safari-semester1',
+  label: 'Super Safari · первое полугодие · Units 1–4',
+  intro: 'Вводная тема Hello! — приветствия, цвета, числа от 1 до 10 и фразы What’s your name? и I’m…',
+  questions: withCommonTeacherQuestions(superSafariQuestions),
+};
 const goGetterOneSemesterTemplate: ReportTemplate = { id: 'go-getter1-semester1', label: 'Go Getter 1 · первое полугодие · Units 0–4', questions: withCommonTeacherQuestions(goGetterOneSemesterQuestions) };
 const goGetterOneLaterTemplate: ReportTemplate = { id: 'go-getter1-units5-8', label: 'Go Getter 1 · первое полугодие · Units 5–8', questions: withCommonTeacherQuestions(goGetterOneLaterQuestions) };
 const goGetterTwoSemesterTemplate: ReportTemplate = { id: 'go-getter2-semester1', label: 'Go Getter 2 · первое полугодие · Units 0–4', questions: withCommonTeacherQuestions(goGetterTwoSemesterQuestions) };
@@ -288,6 +310,14 @@ export function reportTemplateForGroup(group: Group | undefined, lessons: Lesson
   if (!group || !periodId.endsWith('-midyear')) return generalTemplate;
   const groupLessons = lessons.filter(lesson => lesson.groupId === group.id);
   const marker = normalizeCourseMarker([group.name, group.course, group.level, ...groupLessons.flatMap(lesson => [lesson.course, lesson.unit, lessonScheduleMarker(lesson)])].filter(Boolean).join(' '));
+  const superSafariCourse = /\bsuper ?safari\b/.test(marker);
+  if (superSafariCourse) {
+    const namedSchedule = [group.name, group.course, group.level].some(value =>
+      /(?:^|[ (])(?:пн|понедельник|понедельникам)(?: |\/)+(?:и )?(?:чт|четверг|четвергам) (?:в )?18:00(?:$|[ )])/.test(normalizeCourseMarker(value ?? '')));
+    const weekdaysAtSix = new Set(groupLessons.filter(lesson => lesson.startTime === '18:00')
+      .flatMap(lesson => lessonScheduleMarker(lesson).split(' ').slice(0, -1)));
+    if (namedSchedule || (weekdaysAtSix.has('пн') && weekdaysAtSix.has('чт'))) return superSafariTemplate;
+  }
   const familyFriendsStarterCourse = marker.includes('family and friends starter') || marker.includes('family & friends starter') || marker.includes('ff starter') || /(^| )ffs($| )/.test(marker);
   const familyFriendsStarterSchedules = ['ср пт 15:00', 'сб 12:30', 'суббота 12:30', 'субботам 12:30'];
   const superSafariSaturday = marker.includes('super safari')
@@ -321,6 +351,7 @@ export function reportTemplateForGroup(group: Group | undefined, lessons: Lesson
 }
 
 export function reportQuestionsForTemplate(templateId?: ReportTemplateId): ReportQuestion[] {
+  if (templateId === superSafariTemplate.id) return superSafariTemplate.questions;
   if (templateId === 'ff-starter-4months') return familyFriendsStarterTemplate.questions;
   if (templateId === 'prepare2-semester1') return prepareTwoSemesterTemplate.questions;
   if (templateId === 'ff1-semester1') return ff1SemesterOneTemplate.questions;
@@ -402,6 +433,30 @@ export function calculateReportStats(lessons: Lesson[], groupId: string, student
 }
 
 const phrases: Record<ReportQuestionKey, Partial<Record<ReportRating, string>>> = {
+  superSafariUnit1: {
+    excellent: 'Уверенно называет школьные принадлежности и самостоятельно выполняет команды Stand up и Sit down.',
+    good: 'Хорошо знает слова о школьных принадлежностях и обычно выполняет знакомые команды на английском.',
+    developing: 'Постепенно запоминает названия школьных принадлежностей и всё чаще выполняет знакомые команды без подсказки.',
+    attention: 'Стоит повторить названия школьных принадлежностей и потренировать команды Stand up и Sit down.',
+  },
+  superSafariUnit2: {
+    excellent: 'Уверенно называет членов семьи и самостоятельно представляет их с помощью This is my…',
+    good: 'Хорошо знает слова о семье и обычно правильно использует фразу This is my…',
+    developing: 'Постепенно запоминает слова о семье и учится представлять близких по образцу This is my…',
+    attention: 'Стоит повторить названия членов семьи и потренировать фразу This is my…',
+  },
+  superSafariUnit3: {
+    excellent: 'Уверенно называет части лица и рассказывает об эмоциях с помощью I’m / You’re happy/sad.',
+    good: 'Хорошо знает названия частей лица и обычно правильно говорит, кто рад или грустит.',
+    developing: 'Постепенно запоминает названия частей лица и учится описывать эмоции с опорой на образец.',
+    attention: 'Стоит повторить названия частей лица и потренировать фразы с I’m / You’re happy/sad.',
+  },
+  superSafariUnit4: {
+    excellent: 'Уверенно называет игрушки и самостоятельно рассказывает о них с помощью I’ve got a…',
+    good: 'Хорошо знает названия игрушек и обычно правильно строит фразу I’ve got a…',
+    developing: 'Постепенно запоминает названия игрушек и учится рассказывать о них по образцу I’ve got a…',
+    attention: 'Стоит повторить названия игрушек и потренировать фразу I’ve got a…',
+  },
   participation: {
     excellent: 'На уроках очень активно включается в задания, охотно отвечает и участвует в диалогах.',
     good: 'На уроках работает стабильно, отвечает на вопросы и участвует в большинстве заданий и диалогов.',
@@ -679,6 +734,7 @@ export function generateParentReportText(input: {
   templateId?: ReportTemplateId;
   stats: ParentReportStats;
   answers: Partial<Record<ReportQuestionKey, ReportRating>>;
+  skillAssessments?: ReportSkillAssessments;
   teacherComment?: string;
   controlEarned?: number | null;
   controlMax?: number | null;
@@ -702,6 +758,16 @@ export function generateParentReportText(input: {
   if (assessment) sections.push(assessment);
   if (questions.some(question => input.answers[question.key] === 'notStudied')) {
     sections.push('Темы, которые проходили до присоединения ребёнка к группе или ещё не были изучены, не включались в оценивание.');
+  }
+  if (input.templateId === superSafariTemplate.id) {
+    const skills = superSafariSkills.flatMap(({ key, title }) => {
+      const assessment = input.skillAssessments?.[key];
+      const status = assessment?.status === 'demonstrated' ? 'проявляет' : assessment?.status === 'inProgress' ? 'в процессе' : '';
+      const comment = assessment?.comment.trim();
+      const detail = [status, comment].filter(Boolean).join('. ');
+      return detail ? [`${title} — ${detail}${/[.!?]$/.test(detail) ? '' : '.'}`] : [];
+    });
+    if (skills.length) sections.push(`Навыки на уроке:\n${skills.join('\n')}`);
   }
   if (input.teacherComment?.trim()) sections.push(input.teacherComment.trim());
   if (typeof input.controlEarned === 'number' && typeof input.controlMax === 'number' && input.controlMax > 0) {

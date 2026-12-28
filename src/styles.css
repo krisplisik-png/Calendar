@@ -1,5 +1,66 @@
 :root { font-family: Manrope, Inter, system-ui, sans-serif; color: #19191d; background: #eee9ff; font-synthesis: none; }
 * { box-sizing: border-box; }
+.reports-template-intro {
+  margin: 0;
+  color: #625d68;
+  font-size: 12px;
+}
+.report-skills-heading {
+  flex-wrap: wrap;
+}
+.report-skills-heading label {
+  display: grid;
+  gap: 5px;
+  max-width: 100%;
+  font-size: 12px;
+  font-weight: 700;
+}
+.report-skills-heading select,
+.report-skills textarea {
+  width: 100%;
+  border: 1px solid #dedbe5;
+  border-radius: 9px;
+  padding: 8px;
+  background: #fff;
+  font: inherit;
+}
+.reports-matrix-wrap.report-skills-wrap {
+  max-height: none;
+}
+.report-skills {
+  width: 100%;
+  min-width: 620px;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.report-skills th,
+.report-skills td {
+  padding: 10px;
+  border-bottom: 1px solid #ece9f0;
+}
+.report-skills thead {
+  background: #f5f2f9;
+}
+.report-skills th:first-child,
+.report-skills th:last-child {
+  text-align: left;
+}
+.report-skills tbody th {
+  width: 42%;
+  font-weight: 500;
+}
+.report-skills td {
+  text-align: center;
+}
+.report-skills input {
+  width: 18px;
+  height: 18px;
+  accent-color: #694bb2;
+}
+.report-skills textarea {
+  min-width: 160px;
+  resize: vertical;
+}
 body { margin: 0; min-width: 320px; min-height: 100vh; }
 button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }

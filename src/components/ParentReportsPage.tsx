@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, FileText, Save, Send, Undo2 } from 'lucide-react';
 import { DateTime } from 'luxon';
-import type { Group, Lesson, ParentReport, ParentReportStatus, ReportQuestionKey, ReportRating, SchoolUser, Student, UserProfile } from '../types';
+import type { Group, Lesson, ParentReport, ParentReportStatus, ReportQuestionKey, ReportRating, ReportSkillAssessment, SchoolUser, Student, SuperSafariSkillKey, UserProfile } from '../types';
 import {
   calculateReportStats, generateParentReportText, parentReportId, reportRatingLabels, reportTemplateForGroup,
-  reportStudentsForGroup, reportingPeriods,
+  reportStudentsForGroup, reportingPeriods, superSafariSkills,
 } from '../domain/parentReports';
 import { humanizeFirebaseError } from '../lib/errors';
 
@@ -45,6 +45,7 @@ export function ParentReportsPage({ profile, currentUserId, groups, lessons, stu
   const group = visibleGroups.find(item => item.id === groupId) ?? visibleGroups[0];
   const reportTemplate = useMemo(() => reportTemplateForGroup(group, lessons, period.id), [group, lessons, period.id]);
   const questions = reportTemplate.questions;
+  const skills = reportTemplate.id === 'super-safari-semester1' ? superSafariSkills : [];
   const reportStudents = useMemo(() => group ? reportStudentsForGroup(lessons, group.id, students) : [], [lessons, group, students]);
 
   useEffect(() => {
@@ -104,6 +105,13 @@ export function ParentReportsPage({ profile, currentUserId, groups, lessons, stu
     updateReport(reportId, { answers });
   }
 
+  function updateSkill(report: ParentReport, key: SuperSafariSkillKey, patch: Partial<ReportSkillAssessment>) {
+    const previous = report.skillAssessments?.[key] ?? { status: null, comment: '' };
+    updateReport(report.id, {
+      skillAssessments: { ...report.skillAssessments, [key]: { ...previous, ...patch } },
+    });
+  }
+
   async function saveReports(items = draftList.filter(report => dirtyIds.has(report.id))) {
     if (!items.length) { setNotice('Все изменения уже сохранены.'); return; }
     setBusy(true); setNotice(''); setOperationError('');
@@ -161,7 +169,10 @@ export function ParentReportsPage({ profile, currentUserId, groups, lessons, stu
     finally { setBusy(false); }
   }
 
-  const selectedComplete = selected ? questions.every(question => Boolean(selected.answers[question.key])) : false;
+  const selectedComplete = selected
+    ? questions.every(question => Boolean(selected.answers[question.key]))
+      && skills.every(skill => Boolean(selected.skillAssessments?.[skill.key]?.status))
+    : false;
   const selectedEditable = selected ? !readOnly && (canManage || selected.status !== 'published') : false;
   const selectedControlValid = selected
     ? (selected.controlEarned == null && selected.controlMax == null)
@@ -182,11 +193,42 @@ export function ParentReportsPage({ profile, currentUserId, groups, lessons, stu
           <div><span>ШАГ 1</span><h2>Оцените всех детей группы</h2></div>
           <p><strong>{reportTemplate.label}.</strong> В каждой строке находится ребёнок, а в каждой колонке — учебный раздел или общая оценка учителя. Для тем до даты поступления выберите «Не изучал(а)».</p>
         </header>
+        {reportTemplate.intro && <p className="reports-template-intro">{reportTemplate.intro}</p>}
         <ol className="reports-question-guide">
           {questions.map((question, index) => <li key={question.key}><b>{index + 1}</b><span>{question.label}</span></li>)}
         </ol>
         <div className="reports-matrix-wrap"><table className="reports-matrix"><thead><tr><th>Ученик</th>{questions.map((question, index) => <th title={question.label} key={question.key}><span>{index + 1}.</span> {question.shortLabel}</th>)}<th>Статус</th></tr></thead><tbody>{draftList.map(report => <tr className={selected?.id === report.id ? 'selected' : ''} key={report.id} onClick={() => setSelectedStudentId(report.studentId)}><th>{report.studentName}<small>{report.stats.attended}/{report.stats.scheduled} посещений · Д/з {report.stats.homeworkDone}/{report.stats.homeworkAssigned}</small></th>{questions.map(question => <td key={question.key}><select aria-label={`${question.label}: ${report.studentName}`} value={report.answers[question.key] ?? ''} onClick={event => event.stopPropagation()} onChange={event => updateAnswer(report.id, question.key, event.target.value as ReportRating | '')} disabled={readOnly || (!canManage && report.status === 'published')}><option value="">Не выбрано</option>{Object.entries(reportRatingLabels).filter(([value]) => value !== 'notStudied' || !commonTeacherQuestionKeys.has(question.key)).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></td>)}<td><span className={`report-status ${report.status}`}>{statusLabels[report.status]}</span></td></tr>)}</tbody></table></div>
       </section>
+      {selected && skills.length > 0 && <section className="reports-assessment-section">
+        <header className="reports-assessment-heading report-skills-heading">
+          <div><h2>Навыки на уроке</h2></div>
+          <label>Ученик
+            <select value={selected.studentId} onChange={event => setSelectedStudentId(event.target.value)}>
+              {draftList.map(report => <option key={report.id} value={report.studentId}>{report.studentName}</option>)}
+            </select>
+          </label>
+        </header>
+        <div className="reports-matrix-wrap report-skills-wrap">
+          <table className="report-skills">
+            <thead><tr><th scope="col">Навык</th><th scope="col">Проявляет</th><th scope="col">В процессе</th><th scope="col">Комментарий (необязательно)</th></tr></thead>
+            <tbody>{skills.map(skill => {
+              const assessment = selected.skillAssessments?.[skill.key];
+              return <tr key={skill.key}>
+                <th scope="row">{skill.description}</th>
+                <td><input type="checkbox" aria-label={`Проявляет: ${skill.title}`}
+                  checked={assessment?.status === 'demonstrated'} disabled={busy || !selectedEditable}
+                  onChange={event => updateSkill(selected, skill.key, { status: event.target.checked ? 'demonstrated' : null })} /></td>
+                <td><input type="checkbox" aria-label={`В процессе: ${skill.title}`}
+                  checked={assessment?.status === 'inProgress'} disabled={busy || !selectedEditable}
+                  onChange={event => updateSkill(selected, skill.key, { status: event.target.checked ? 'inProgress' : null })} /></td>
+                <td><textarea aria-label={`Комментарий: ${skill.title}`} rows={2}
+                  value={assessment?.comment ?? ''} disabled={busy || !selectedEditable}
+                  onChange={event => updateSkill(selected, skill.key, { comment: event.target.value })} /></td>
+              </tr>;
+            })}</tbody>
+          </table>
+        </div>
+      </section>}
       {!readOnly && <div className="reports-save-row"><span>{dirtyIds.size ? `Несохранённых изменений: ${dirtyIds.size}` : 'Все изменения сохранены'}</span><button className="primary-button" onClick={() => saveReports()} disabled={busy || !dirtyIds.size}><Save size={16} />{busy ? 'Сохраняем…' : 'Сохранить группу'}</button></div>}
 
       {selected && <section className="report-editor">
@@ -200,7 +242,9 @@ export function ParentReportsPage({ profile, currentUserId, groups, lessons, stu
           <label>Рекомендация<textarea value={selected.recommendation} onChange={event => updateReport(selected.id, { recommendation: event.target.value })} placeholder="Например: повторить вопросы и отрицания в Present Simple" disabled={!canManage} /></label>
         </div>
         <div className="report-preview"><div><FileText size={18} /><h3>Готовый текст для родителя</h3></div><p>{selected.generatedText}</p></div>
-        {!selectedComplete && <div className="report-warning">Преподавателю нужно заполнить все оценки по разделам ({questions.length}) перед публикацией.</div>}
+        {!selectedComplete && <div className="report-warning">{skills.length
+          ? 'Перед публикацией заполните оценки по темам и общим пунктам и отметьте все пять навыков.'
+          : `Преподавателю нужно заполнить все оценки по разделам (${questions.length}) перед публикацией.`}</div>}
         {!selectedControlValid && <div className="report-warning">Проверьте баллы контрольной: результат не может превышать максимальный балл.</div>}
         {!readOnly && <footer>{selectedEditable && <button className="ghost-button" onClick={() => saveReports([selected])} disabled={busy}><Save size={16} />Сохранить</button>}{!canManage && selected.status !== 'published' && <button className="primary-button" onClick={() => markReady(selected)} disabled={busy || !selectedComplete}><CheckCircle2 size={16} />Передать на проверку</button>}{canManage && selected.status !== 'published' && <button className="primary-button" onClick={() => publish(selected)} disabled={busy || !selectedComplete || !selectedControlValid}><Send size={16} />Опубликовать родителю</button>}{canManage && selected.status === 'published' && <button className="ghost-button" onClick={() => unpublish(selected)} disabled={busy}><Undo2 size={16} />Отменить публикацию</button>}</footer>}
       </section>}
