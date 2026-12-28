@@ -1,5 +1,18 @@
 :root { font-family: Manrope, Inter, system-ui, sans-serif; color: #19191d; background: #eee9ff; font-synthesis: none; }
 * { box-sizing: border-box; }
+.report-missing-fields {
+  display: grid;
+  gap: 8px;
+}
+.report-missing-fields select {
+  width: min(100%, 300px);
+  border: 1px solid #dedbe5;
+  border-radius: 9px;
+  padding: 8px;
+  background: #fff;
+  color: #19191d;
+  font: inherit;
+}
 .report-learning-note {
   display: grid;
   gap: 5px;
