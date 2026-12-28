@@ -5,7 +5,7 @@ import {
 import { db } from '../lib/firebase';
 import { DateTime } from 'luxon';
 import type { Group, Lesson, ParentAccess, ParentMonthView, ParentReport, ParentView, Payment, PublicGroupLesson, PublicParentReport, SchoolUser, Student } from '../types';
-import { buildParentLessons, generateParentToken, parentMonthKeys } from '../domain/parentViews';
+import { buildParentLessons, findIndividualStudent, generateParentToken, parentMonthKeys, parentStudentView } from '../domain/parentViews';
 import { HOMEWORK_DATE_KEY, homeworkFromPublicFeedback } from '../domain/lessonProgress';
 
 type Unsubscribe = () => void;
@@ -488,7 +488,7 @@ function parentViewContent(schoolId: string, data: Awaited<ReturnType<typeof sch
     root: {
       schoolId,
       active: true,
-      students: selected.map(student => ({ id: student.id, fullName: student.fullName })),
+      students: selected.map(student => parentStudentView(student, data.groups, data.lessons)),
       availableMonths,
       currentMonth,
       currentLessons: lessonsByMonth[currentMonth] ?? [],
@@ -582,6 +582,30 @@ export async function createParentLink(schoolId: string, studentIds: string[]) {
   const data = await schoolData(schoolId);
   const access = await createParentAccessWithView(schoolId, studentIds, data);
   return access.token;
+}
+
+export async function ensureIndividualParentLink(schoolId: string, groupId: string) {
+  const data = await schoolData(schoolId);
+  const group = data.groups.find(item => item.id === groupId && item.kind === 'individual');
+  if (!group || !data.lessons.some(lesson => lesson.groupId === groupId)) {
+    throw new Error('В расписании не найдено индивидуальных занятий.');
+  }
+  let student = findIndividualStudent(group, data.students);
+  if (!student) {
+    const reference = await createStudent(schoolId, group.name, [group.id]);
+    student = { id: reference.id, schoolId, fullName: group.name, groupIds: [group.id], active: true } as Student;
+  } else if (!student.groupIds.includes(group.id)) {
+    await attachStudentToGroups(student, [group.id]);
+    student = { ...student, groupIds: [...student.groupIds, group.id] };
+  }
+  const effectiveData = { ...data, students: [...data.students.filter(item => item.id !== student.id), student] };
+  const existing = data.accesses.find(item => item.active && item.studentIds.length === 1 && item.studentIds[0] === student.id);
+  if (existing) {
+    const month = DateTime.now().setZone('Asia/Yekaterinburg').startOf('month');
+    await writeParentViews(schoolId, effectiveData, [existing], [-1, 0, 1].map(offset => month.plus({ months: offset }).toFormat('yyyy-MM')));
+    return existing.token;
+  }
+  return (await createParentAccessWithView(schoolId, [student.id], effectiveData)).token;
 }
 
 export async function ensureParentLinkForStudent(schoolId: string, fullName: string, groupIds: string[]) {

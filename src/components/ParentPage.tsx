@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { DateTime } from 'luxon';
-import { getParentMonth, getParentView, getPublicLessonFeedback, subscribeToPublicStudentReports } from '../data/firestore';
+import { getParentMonth, getParentView, getPublicLessonFeedback, subscribeToPublicParentReports, subscribeToPublicStudentReports } from '../data/firestore';
 import { summarizeHomeworkResults } from '../domain/lessonProgress';
+import { mergePublishedParentReports } from '../domain/parentViews';
 import type { ParentLessonView, ParentMonthView, ParentView, PublicParentReport } from '../types';
 import { ParentFeedbackReports } from './ParentFeedbackReports';
 
@@ -44,6 +45,7 @@ export function ParentPage({ token }: { token: string }) {
   const [summaryLoading, setSummaryLoading] = useState(false);
   const [reports, setReports] = useState<PublicParentReport[]>([]);
   const [error, setError] = useState('');
+  const student = view?.students.find(item => item.id === studentId);
 
   useEffect(() => {
     let active = true;
@@ -92,9 +94,20 @@ export function ParentPage({ token }: { token: string }) {
     return () => { active = false; };
   }, [token, month, view]);
   useEffect(() => {
-    if (!studentId) { setReports([]); return; }
-    return subscribeToPublicStudentReports(studentId, setReports, () => setReports([]));
-  }, [studentId]);
+    setReports([]);
+    if (!student) return;
+    const reportsBySource = new Map<number, PublicParentReport[]>();
+    const update = (index: number, items: PublicParentReport[]) => {
+      reportsBySource.set(index, items);
+      setReports(mergePublishedParentReports(Array.from(reportsBySource.values()).flat()));
+    };
+    const unsubscribers = [
+      subscribeToPublicStudentReports(student.id, items => update(0, items), () => update(0, [])),
+      ...(student.individualReportSources ?? []).map(({ groupId, studentId }, index) =>
+        subscribeToPublicParentReports(groupId, studentId, items => update(index + 1, items), () => update(index + 1, []))),
+    ];
+    return () => unsubscribers.forEach(unsubscribe => unsubscribe());
+  }, [student]);
   const lessons = useMemo(() => (monthData?.lessons ?? []).filter(item => !studentId || item.studentIds.includes(studentId)), [monthData, studentId]);
   useEffect(() => {
     let active = true;
@@ -110,7 +123,6 @@ export function ParentPage({ token }: { token: string }) {
   const cursor = DateTime.fromFormat(month, 'yyyy-MM', { zone: 'Asia/Yekaterinburg' });
   const firstCell = cursor.startOf('month').minus({ days: cursor.startOf('month').weekday - 1 });
   const cells = Array.from({ length: 42 }, (_, index) => firstCell.plus({ days: index }));
-  const student = view?.students.find(item => item.id === studentId);
   const monthFinished = DateTime.now().setZone('Asia/Yekaterinburg').startOf('day') >= cursor.endOf('month').startOf('day');
   const homeworkSummary = summarizeHomeworkResults(lessons.map(lesson => feedbackByLesson[lesson.id]));
   const selectedFeedback = selectedLesson ? feedbackByLesson[selectedLesson.id] : undefined;

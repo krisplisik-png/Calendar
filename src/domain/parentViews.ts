@@ -1,7 +1,41 @@
 import { DateTime } from 'luxon';
-import type { Group, Lesson, ParentLessonView, SchoolUser, Student } from '../types';
+import type { Group, Lesson, ParentLessonView, ParentStudent, PublicParentReport, SchoolUser, Student } from '../types';
 import { expandLessonOccurrences } from './recurrence';
 import { homeworkForOccurrence } from './lessonProgress';
+
+const normalizeName = (value: string) => value.trim().replace(/\s+/g, ' ').toLocaleLowerCase('ru').replaceAll('ё', 'е');
+
+export function findIndividualStudent(group: Group, students: Student[]): Student | undefined {
+  const name = normalizeName(group.name);
+  return students.find(student => student.active !== false && normalizeName(student.fullName) === name
+    && (student.groupIds.includes(group.id) || group.studentIds?.includes(student.id)));
+}
+
+export function parentStudentView(student: Student, groups: Group[], lessons: Lesson[]): ParentStudent {
+  const individualReportSources = groups
+    .filter(group => group.kind === 'individual' && student.groupIds.includes(group.id)
+      && normalizeName(group.name) === normalizeName(student.fullName))
+    .flatMap(group => {
+      const rosterIds = lessons.filter(lesson => lesson.groupId === group.id)
+        .flatMap(lesson => (lesson.studentRoster ?? []).filter(entry => normalizeName(entry.fullName) === normalizeName(student.fullName))
+          .map(entry => entry.id));
+      return [...new Set([`individual_${group.id}`, ...rosterIds.filter(Boolean)])].map(studentId => ({ groupId: group.id, studentId }));
+    });
+  return {
+    id: student.id, fullName: student.fullName,
+    ...(individualReportSources.length ? { individualReportSources } : {}),
+  };
+}
+
+export function mergePublishedParentReports(reports: PublicParentReport[]): PublicParentReport[] {
+  const byGroupAndPeriod = new Map<string, PublicParentReport>();
+  for (const report of reports) {
+    const key = `${report.groupId}__${report.periodId}`;
+    const previous = byGroupAndPeriod.get(key);
+    if (!previous || report.publishedAt > previous.publishedAt) byGroupAndPeriod.set(key, report);
+  }
+  return [...byGroupAndPeriod.values()].sort((a, b) => b.periodEnd.localeCompare(a.periodEnd) || b.publishedAt.localeCompare(a.publishedAt));
+}
 
 export function generateParentToken(): string {
   const bytes = new Uint8Array(32);

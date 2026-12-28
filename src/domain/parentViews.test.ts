@@ -1,7 +1,33 @@
 import { describe, expect, it, vi } from 'vitest';
-import { buildParentLessons, generateParentToken } from './parentViews';
+import type { Group, Lesson, PublicParentReport, Student } from '../types';
+import { buildParentLessons, findIndividualStudent, generateParentToken, mergePublishedParentReports, parentStudentView } from './parentViews';
 
 describe('parent views', () => {
+  it('links an individual report saved under a roster ID to the correct family view', () => {
+    const stamp = {} as never;
+    const group: Group = { id: 'individual', schoolId: 'school', name: 'Иванова Анна', kind: 'individual', color: '', studentIds: [], createdAt: stamp, updatedAt: stamp };
+    const student: Student = { id: 'student', schoolId: 'school', fullName: group.name, groupIds: [group.id], active: true, createdAt: stamp, updatedAt: stamp };
+    const namesake: Student = { ...student, id: 'other', groupIds: [] };
+    const lesson: Lesson = { id: 'lesson', schoolId: 'school', groupId: group.id, date: '2026-12-28', startTime: '14:00', endTime: '14:45', createdAt: stamp, updatedAt: stamp,
+      studentRoster: [{ id: 'legacy', fullName: group.name }, { id: 'someone-else', fullName: 'Петрова Анна' }] };
+    expect(findIndividualStudent(group, [namesake, student])).toBe(student);
+    expect(parentStudentView(namesake, [group], [lesson]).individualReportSources).toBeUndefined();
+    expect(parentStudentView(student, [group], [lesson]).individualReportSources).toEqual([
+      { groupId: group.id, studentId: 'individual_individual' },
+      { groupId: group.id, studentId: 'legacy' },
+    ]);
+  });
+
+  it('shows the latest published copy once when a report is available through two student IDs', () => {
+    const report: PublicParentReport = {
+      id: 'report', periodId: 'period', periodLabel: '', periodStart: '2026-09-01', periodEnd: '2026-12-31',
+      groupId: 'group', groupName: '', studentId: 'legacy', studentName: '',
+      stats: { scheduled: 1, attended: 1, homeworkAssigned: 0, homeworkDone: 0 },
+      controlNotes: '', recommendation: '', generatedText: 'Старый текст', publishedAt: '2026-12-27T00:00:00.000Z',
+    };
+    const updated = { ...report, studentId: 'student', generatedText: 'Обновлённый текст', publishedAt: '2026-12-28T00:00:00.000Z' };
+    expect(mergePublishedParentReports([updated, report])).toEqual([updated]);
+  });
   it('creates a URL-safe token with 32 random bytes', () => {
     vi.stubGlobal('crypto', { getRandomValues: (bytes: Uint8Array) => bytes.fill(7) });
     const token = generateParentToken();

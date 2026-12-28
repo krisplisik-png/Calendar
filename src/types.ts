@@ -193,6 +193,7 @@ export interface PublicParentReport {
 export interface ParentStudent {
   id: string;
   fullName: string;
+  individualReportSources?: { groupId: string; studentId: string }[];
 }
 
 export interface ParentLessonView {

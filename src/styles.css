@@ -1,5 +1,28 @@
 :root { font-family: Manrope, Inter, system-ui, sans-serif; color: #19191d; background: #eee9ff; font-synthesis: none; }
 * { box-sizing: border-box; }
+.calendar-card .fc .fc-more-popover {
+  position: fixed;
+  top: 50% !important;
+  left: 50% !important;
+  transform: translate(-50%, -50%);
+  z-index: 980;
+  width: min(440px, calc(100vw - 32px));
+  max-height: min(690px, calc(100dvh - 48px));
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.calendar-card .fc .fc-more-popover .fc-popover-header {
+  flex-shrink: 0;
+  padding: 10px 12px;
+}
+.calendar-card .fc .fc-more-popover .fc-popover-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
 .report-missing-fields {
   display: grid;
   gap: 8px;

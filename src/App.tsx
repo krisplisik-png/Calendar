@@ -25,7 +25,7 @@ import { ParentPage } from './components/ParentPage';
 import { GroupParentPage } from './components/GroupParentPage';
 import { GroupsExportDialog } from './components/GroupsExportDialog';
 import { ParentReportsPage } from './components/ParentReportsPage';
-import { attachStudentToGroups, createStudent, disableParentLink, rebuildParentView, rebuildParentViewsForSchool, renameParentStudent, repairParentViewRootsForSchool, replaceGroupStudentMembership, subscribeToParentAccess, subscribeToStudents, updateScheduledStudentName } from './data/firestore';
+import { attachStudentToGroups, createStudent, disableParentLink, ensureIndividualParentLink, rebuildParentView, rebuildParentViewsForSchool, renameParentStudent, repairParentViewRootsForSchool, replaceGroupStudentMembership, subscribeToParentAccess, subscribeToStudents, updateScheduledStudentName } from './data/firestore';
 import { publishParentReport, saveParentReport, subscribeToParentReports, unpublishParentReport } from './data/firestore';
 import type { ParentAccess, ParentReport, Student } from './types';
 
@@ -573,7 +573,12 @@ export function App() {
           slotMinTime="07:00:00" slotMaxTime="23:00:00" slotDuration="00:15:00"
           datesSet={arg => localStorage.setItem('calendar-view', arg.view.type)}
           dateClick={(arg: DateClickArg) => { if (canManage) openNewLesson(arg.dateStr.slice(0, 10)); }}
-          eventClick={(arg: EventClickArg) => { setEditingLesson(arg.event.extendedProps.lesson as Lesson); setEditingOccurrenceDate(arg.event.extendedProps.occurrenceDate as string); setLessonDialog(true); }}
+          eventClick={(arg: EventClickArg) => {
+            arg.el.closest('.fc-more-popover')?.querySelector<HTMLElement>('.fc-popover-close')?.click();
+            setEditingLesson(arg.event.extendedProps.lesson as Lesson);
+            setEditingOccurrenceDate(arg.event.extendedProps.occurrenceDate as string);
+            setLessonDialog(true);
+          }}
           eventDrop={moveLesson}
           eventResize={resizeLesson}
         />
@@ -583,7 +588,9 @@ export function App() {
     </main>
     {groupDialog && canManage && <GroupDialog group={editingGroup} onClose={() => { setGroupDialog(false); setEditingGroup(null); }} onSave={saveGroup} />}
     {teacherDialog && canManage && <TeacherAssignmentsDialog groups={groups} teachers={teachers} onAssign={assignTeacher} onSubstitute={assignSubstitute} onClose={() => setTeacherDialog(false)} />}
-    {parentDialog && canViewParents && <ParentAccessDialog students={students} groups={groups} lessons={lessons} access={parentAccess} syncing={parentSyncing} syncError={parentSyncError} readOnly={controllerMode} onCreateStudent={addStudentManually} onCreateSimpleLink={prepareSimpleGroupLink} onRename={renameParentStudent} onPrepare={rebuildParentView} onDisable={disableParentLink} onRebuild={syncParents} onClose={() => setParentDialog(false)} />}
+    {parentDialog && canViewParents && <ParentAccessDialog students={students} groups={groups} lessons={lessons} access={parentAccess} syncing={parentSyncing} syncError={parentSyncError} readOnly={controllerMode} onCreateStudent={addStudentManually} onCreateSimpleLink={prepareSimpleGroupLink}
+      onCreateIndividualLink={groupId => ensureIndividualParentLink(profile.schoolId, groupId)}
+      onRename={renameParentStudent} onPrepare={rebuildParentView} onDisable={disableParentLink} onRebuild={syncParents} onClose={() => setParentDialog(false)} />}
     {exportDialog && canManage && <GroupsExportDialog groups={groups} lessons={lessons} students={students} access={parentAccess} teachers={teachers} syncing={parentSyncing} onClose={() => setExportDialog(false)} />}
     {lessonDialog && <LessonDialog groups={groups} allLessons={lessons} lesson={editingLesson} occurrenceDate={editingOccurrenceDate} initialDate={initialDate} teacherMode={teacherMode} readOnly={controllerMode} teacherName={openedLessonTeacher?.name || openedLessonTeacher?.email} onClose={() => setLessonDialog(false)} onSave={saveLesson} onDelete={canManage && editingLesson ? deleteLesson : undefined} />}
   </div>;

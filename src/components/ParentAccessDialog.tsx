@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Copy, ExternalLink, Link2, Pencil, Plus, RefreshCw, Search, Unlink, X } from 'lucide-react';
 import type { Group, Lesson, ParentAccess, Student } from '../types';
 import { pairStudentNames } from '../domain/groupStudents';
+import { findIndividualStudent } from '../domain/parentViews';
 
 interface SimpleGroupLink {
   id: string;
@@ -23,7 +24,7 @@ function savedSimpleLinks(): SimpleGroupLink[] {
   }
 }
 
-export function ParentAccessDialog({ students, groups, lessons, access, syncing, syncError, readOnly = false, onCreateStudent, onCreateSimpleLink, onRename, onPrepare, onDisable, onRebuild, onClose }: {
+export function ParentAccessDialog({ students, groups, lessons, access, syncing, syncError, readOnly = false, onCreateStudent, onCreateSimpleLink, onCreateIndividualLink, onRename, onPrepare, onDisable, onRebuild, onClose }: {
   students: Student[];
   groups: Group[];
   lessons: Lesson[];
@@ -33,6 +34,7 @@ export function ParentAccessDialog({ students, groups, lessons, access, syncing,
   readOnly?: boolean;
   onCreateStudent: (name: string, groupIds: string[]) => Promise<unknown>;
   onCreateSimpleLink: (name: string, groupId: string) => Promise<string>;
+  onCreateIndividualLink: (groupId: string) => Promise<string>;
   onRename: (student: Student, fullName: string) => Promise<void>;
   onPrepare: (access: ParentAccess) => Promise<void>;
   onDisable: (access: ParentAccess) => Promise<void>;
@@ -149,6 +151,17 @@ export function ParentAccessDialog({ students, groups, lessons, access, syncing,
     return query ? simpleLinks.filter(link => normalizeName(`${link.fullName} ${link.groupName}`).includes(query)) : simpleLinks;
   }, [simpleLinks, simpleSearch]);
 
+  const individualLinks = useMemo(() => {
+    const query = normalizeName(simpleSearch);
+    const scheduledGroups = new Set(lessons.map(lesson => lesson.groupId));
+    return groups.filter(group => group.kind === 'individual' && scheduledGroups.has(group.id)
+      && normalizeName(group.name).includes(query)).flatMap(group => {
+      const student = findIndividualStudent(group, students);
+      const token = student && access.find(item => item.active && item.studentIds.length === 1 && item.studentIds[0] === student.id)?.token;
+      return readOnly && !token ? [] : [{ group, token }];
+    }).sort((a, b) => a.group.name.localeCompare(b.group.name, 'ru'));
+  }, [groups, lessons, students, access, simpleSearch, readOnly]);
+
   const filteredAccess = useMemo(() => {
     const query = normalizeName(linkSearch);
     const activeAccess = access.filter(item => item.active);
@@ -161,6 +174,20 @@ export function ParentAccessDialog({ students, groups, lessons, access, syncing,
   }, [access, linkSearch, studentMap]);
 
   const urlFor = (token: string) => `${window.location.origin}${window.location.pathname}?parent=${encodeURIComponent(token)}`;
+
+  async function createIndividualLink(group: Group) {
+    setBusy(true);
+    setNotice('');
+    setOperationError('');
+    try {
+      await onCreateIndividualLink(group.id);
+      setNotice(`Персональная ссылка для ${group.name} готова. Теперь её можно скопировать или открыть.`);
+    } catch (error) {
+      setOperationError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
   const simpleUrlFor = (link: Pick<SimpleGroupLink, 'fullName' | 'studentId' | 'groupId' | 'groupName'>) => {
     const parameters = new URLSearchParams({
       group: link.groupId,
@@ -290,11 +317,18 @@ export function ParentAccessDialog({ students, groups, lessons, access, syncing,
       <div className="dialog-note">{readOnly ? 'Режим контролёра: найдите ребёнка и нажмите «скопировать» или «открыть». Создавать, изменять и отключать ссылки нельзя.' : 'Новые дети из занятий появляются ниже автоматически. Ничего создавать и сохранять не нужно: найдите ребёнка и нажмите «скопировать» или «открыть».'}</div>
 
       <section className="simple-group-link-form">
-        <div><h3>Готовые ссылки на расписание групп и пар</h3><p>Для каждого ребёнка создаётся отдельная ссылка. Она сразу открывает календарь его группы или пары с датой, временем, кабинетом, преподавателем, домашним заданием и личным комментарием.</p></div>
+        <div><h3>Ссылки на расписание и отчёты</h3><p>Найдите ребёнка, чтобы открыть или скопировать ссылку. Для индивидуальных занятий персональная ссылка создаётся один раз.</p></div>
         <label className="parent-link-search simple-link-search"><Search size={17} /><input type="search" value={simpleSearch} onChange={event => setSimpleSearch(event.target.value)} placeholder="Найти ребёнка, группу или пару" />{simpleSearch && <button type="button" onClick={() => setSimpleSearch('')} aria-label="Очистить поиск"><X size={15} /></button>}</label>
         <div className="simple-group-links">
           {filteredSimpleLinks.map(link => <article key={link.id}><div><strong>{link.fullName}</strong><small>{link.groupName} · ссылка готова</small></div><button type="button" title="Скопировать" onClick={() => copySimpleLink(link)}><Copy size={16} /></button><button type="button" title="Открыть" onClick={() => openSimpleLink(link)}><ExternalLink size={16} /></button></article>)}
-          {!filteredSimpleLinks.length && <p className="journal-empty">{simpleSearch ? 'Ребёнок с таким именем пока не найден в группах или парах.' : 'Добавьте ребёнка в группу или пару — ссылка появится здесь автоматически.'}</p>}
+          {individualLinks.map(({ group, token }) => <article key={group.id}>
+            <div><strong>{group.name}</strong><small>Индивидуальные занятия · {token ? 'ссылка готова' : 'создайте персональную ссылку'}</small></div>
+            {token ? <>
+              <button type="button" title="Скопировать" onClick={() => copyLegacy(token)}><Copy size={16} /></button>
+              <button type="button" title="Открыть" onClick={() => window.open(urlFor(token), '_blank', 'noopener,noreferrer')}><ExternalLink size={16} /></button>
+            </> : <button type="button" title="Создать персональную ссылку" aria-label="Создать персональную ссылку" disabled={busy} onClick={() => createIndividualLink(group)}><Link2 size={16} /></button>}
+          </article>)}
+          {!filteredSimpleLinks.length && !individualLinks.length && <p className="journal-empty">{simpleSearch ? 'Ребёнок с таким именем пока не найден в расписании.' : 'Добавьте занятие, чтобы ученик появился в списке.'}</p>}
         </div>
         {!readOnly && <details className="manual-simple-link"><summary>Если ребёнка ещё нет в готовом списке</summary><form onSubmit={createSimpleLink}><label>Фамилия и имя<input list="simple-parent-students" value={simpleName} onChange={event => setSimpleName(event.target.value)} placeholder="Романенко Юлия" /></label><datalist id="simple-parent-students">{students.filter(student => student.active !== false).map(student => <option value={student.fullName} key={student.id} />)}</datalist><label>Группа или пара<select value={simpleGroupId} onChange={event => setSimpleGroupId(event.target.value)}><option value="">Выберите группу или пару</option>{Array.from(groupMap.values()).map(group => <option value={group.id} key={group.id}>{group.name}</option>)}</select></label><button className="primary-button" disabled={!simpleName.trim() || !simpleGroupId}><Link2 size={16} />Добавить в список и скопировать</button></form></details>}
       </section>
