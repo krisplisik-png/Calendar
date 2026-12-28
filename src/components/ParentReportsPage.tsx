@@ -243,7 +243,7 @@ export function ParentReportsPage({ profile, currentUserId, groups, lessons, stu
         </div>
         <div className="report-preview"><div><FileText size={18} /><h3>Готовый текст для родителя</h3></div><p>{selected.generatedText}</p></div>
         {!selectedComplete && <div className="report-warning">{skills.length
-          ? 'Перед публикацией заполните оценки по темам и общим пунктам и отметьте все пять навыков.'
+          ? 'Перед публикацией заполните оценки по темам и общим пунктам и поставьте отметку в каждой строке таблицы навыков.'
           : `Преподавателю нужно заполнить все оценки по разделам (${questions.length}) перед публикацией.`}</div>}
         {!selectedControlValid && <div className="report-warning">Проверьте баллы контрольной: результат не может превышать максимальный балл.</div>}
         {!readOnly && <footer>{selectedEditable && <button className="ghost-button" onClick={() => saveReports([selected])} disabled={busy}><Save size={16} />Сохранить</button>}{!canManage && selected.status !== 'published' && <button className="primary-button" onClick={() => markReady(selected)} disabled={busy || !selectedComplete}><CheckCircle2 size={16} />Передать на проверку</button>}{canManage && selected.status !== 'published' && <button className="primary-button" onClick={() => publish(selected)} disabled={busy || !selectedComplete || !selectedControlValid}><Send size={16} />Опубликовать родителю</button>}{canManage && selected.status === 'published' && <button className="ghost-button" onClick={() => unpublish(selected)} disabled={busy}><Undo2 size={16} />Отменить публикацию</button>}</footer>}

@@ -35,6 +35,26 @@ export const superSafariSkills: { key: SuperSafariSkillKey; title: string; descr
   { key: 'independence', title: 'Самостоятельная работа', description: 'Самостоятельно выполняет задания в рабочей тетради и на карточках, когда это требуется.' },
   { key: 'instructions', title: 'Инструкции на английском', description: 'Следует инструкциям преподавателя на английском: Stand up, Point to…, Show me…, Listen and circle.' },
   { key: 'focus', title: 'Концентрация', description: 'Сохраняет внимание на задании в течение 7–10 минут.' },
+  {
+    key: 'answersInEnglish',
+    title: 'Ответы на английском',
+    description: 'Отвечает на вопросы учителя на английском, в том числе коротко: Yes/No, It’s a…, I like…',
+  },
+  {
+    key: 'usesVocabulary',
+    title: 'Использование изученных слов',
+    description: 'Показывает, называет и изображает изученные слова по темам My classroom, My family, My face и My toys.',
+  },
+  {
+    key: 'remembersVocabulary',
+    title: 'Запоминание слов и выражений',
+    description: 'Запоминает слова и выражения из пройденных разделов и использует их в подходящей ситуации.',
+  },
+  {
+    key: 'infersMeaning',
+    title: 'Понимание новых слов по контексту',
+    description: 'Учится догадываться о значении незнакомых слов по жестам, картинкам, контексту и простым пояснениям учителя.',
+  },
 ];
 
 const superSafariQuestions: ReportQuestion[] = [

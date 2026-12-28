@@ -191,6 +191,10 @@ describe('parent reports', () => {
       skillAssessments: {
         teamwork: { status: 'demonstrated', comment: 'Делится карточками.' },
         focus: { status: 'inProgress', comment: '' },
+        answersInEnglish: { status: 'demonstrated', comment: 'Отвечает короткими фразами.' },
+        usesVocabulary: { status: 'demonstrated', comment: '' },
+        remembersVocabulary: { status: 'inProgress', comment: '' },
+        infersMeaning: { status: 'inProgress', comment: 'Ориентируется по картинкам.' },
       },
     });
     expect(text).toContain('Stand up и Sit down');
@@ -199,6 +203,10 @@ describe('parent reports', () => {
     expect(text).toContain('I’ve got a…');
     expect(text).toContain('Работа с одноклассниками — проявляет. Делится карточками.');
     expect(text).toContain('Концентрация — в процессе.');
+    expect(text).toContain('Ответы на английском — проявляет. Отвечает короткими фразами.');
+    expect(text).toContain('Использование изученных слов — проявляет.');
+    expect(text).toContain('Запоминание слов и выражений — в процессе.');
+    expect(text).toContain('Понимание новых слов по контексту — в процессе. Ориентируется по картинкам.');
   });
 
   it('uses the Prepare 2 semester template only for the Wednesday-Friday 17:00 group', () => {

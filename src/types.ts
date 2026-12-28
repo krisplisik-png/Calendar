@@ -121,7 +121,9 @@ export type ReportTemplateId =
   | 'go-getter2-semester1'
   | 'prepare2-semester1';
 export type ParentReportStatus = 'draft' | 'ready' | 'published';
-export type SuperSafariSkillKey = 'participation' | 'teamwork' | 'independence' | 'instructions' | 'focus';
+export type SuperSafariSkillKey =
+  | 'participation' | 'teamwork' | 'independence' | 'instructions' | 'focus'
+  | 'answersInEnglish' | 'usesVocabulary' | 'remembersVocabulary' | 'infersMeaning';
 
 export interface ReportSkillAssessment {
   status: 'demonstrated' | 'inProgress' | null;
