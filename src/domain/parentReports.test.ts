@@ -91,6 +91,47 @@ describe('parent reports', () => {
     expect(reportStudentsForGroup([newer, older], 'group')[0].id).toBe('student-a');
   });
 
+  it('uses confirmed October attendance when the group join date was recorded in December', () => {
+    const roster = [{ id: 'student', fullName: 'Иванов Иван', joinedAt: '2026-12-01' }];
+    const lesson: Lesson = {
+      id: 'lesson', schoolId: 'peakway', groupId: 'group', date: '2026-10-02', startTime: '15:00', endTime: '16:00',
+      recurrenceWeekdays: [5], recurrenceUntil: '2026-10-16', studentRoster: roster,
+      studentStatusByDate: {
+        '2026-10-02': { student: { attended: false, homeworkAssigned: false, homeworkDone: false } },
+        '2026-10-09': { student: { attended: true, homeworkAssigned: true, homeworkDone: true } },
+        '2026-10-16': { student: { attended: true, homeworkAssigned: true, homeworkDone: false } },
+      },
+      createdAt: stamp, updatedAt: stamp,
+    };
+    const canonical: Student = {
+      id: 'student', schoolId: 'peakway', fullName: 'Иванов Иван', groupIds: ['group'],
+      groupJoinedAt: { group: '2026-12-01' }, active: true, createdAt: stamp, updatedAt: stamp,
+    };
+    const [student] = reportStudentsForGroup([lesson], 'group', [canonical]);
+    expect(student.joinedAt).toBe('2026-10-09');
+    expect(reportStudentsForGroup([lesson], 'group')[0].joinedAt).toBe('2026-10-09');
+    expect(calculateReportStats([lesson], 'group', student, period, '2026-12-31'))
+      .toEqual({ scheduled: 2, attended: 2, homeworkAssigned: 2, homeworkDone: 1, countedFrom: '2026-10-09' });
+
+    const absentOnly = { ...lesson, studentStatusByDate: { '2026-10-02': lesson.studentStatusByDate!['2026-10-02'] } };
+    expect(reportStudentsForGroup([absentOnly], 'group', [canonical])[0].joinedAt).toBe('2026-12-01');
+
+    const olderRosterId = { ...lesson, id: 'moved-lesson', date: '2026-10-16', recurrenceWeekdays: [], studentStatusByDate: {},
+      studentRoster: [{ ...roster[0], id: 'z-legacy-id' }] };
+    const rewrittenRoster = {
+      ...lesson,
+      studentStatusByDate: {
+        ...lesson.studentStatusByDate,
+        '2026-10-09': { 'z-legacy-id': { attended: true, homeworkAssigned: true, homeworkDone: true } },
+      },
+    };
+    const mixedRosterLessons = [rewrittenRoster, olderRosterId];
+    const [studentWithLegacyId] = reportStudentsForGroup(mixedRosterLessons, 'group');
+    expect(studentWithLegacyId.joinedAt).toBe('2026-10-09');
+    expect(calculateReportStats(mixedRosterLessons, 'group', studentWithLegacyId, period, '2026-10-09'))
+      .toEqual({ scheduled: 1, attended: 1, homeworkAssigned: 1, homeworkDone: 1, countedFrom: '2026-10-09' });
+  });
+
   it('builds a report with control score and difficulties', () => {
     const text = generateParentReportText({
       studentName: 'Иванов Иван', stats: { scheduled: 10, attended: 8, homeworkAssigned: 7, homeworkDone: 6, countedFrom: '2026-09-07' },

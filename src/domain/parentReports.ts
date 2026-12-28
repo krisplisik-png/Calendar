@@ -14,6 +14,7 @@ export interface ReportStudent {
   id: string;
   fullName: string;
   joinedAt?: string;
+  rosterIds?: string[];
 }
 
 export interface ReportQuestion {
@@ -403,7 +404,7 @@ const earliest = (values: Array<string | undefined>) => values.filter((value): v
 
 export function reportStudentsForGroup(lessons: Lesson[], groupId: string, canonicalStudents: Student[] = []): ReportStudent[] {
   const groupLessons = lessons.filter(lesson => lesson.groupId === groupId);
-  const students = new Map<string, ReportStudent & { rosterIds: Set<string>; joinedDates: string[] }>();
+  const students = new Map<string, Pick<ReportStudent, 'id' | 'fullName'> & { rosterIds: Set<string>; joinedDates: string[] }>();
   groupLessons.forEach(lesson => (lesson.studentRoster ?? []).forEach(student => {
     const fullName = student.fullName.trim().replace(/\s+/g, ' ');
     if (!fullName) return;
@@ -415,17 +416,21 @@ export function reportStudentsForGroup(lessons: Lesson[], groupId: string, canon
   }));
   return Array.from(students.entries()).map(([key, student]) => {
     const canonical = canonicalStudents.find(item => item.active !== false && (student.rosterIds.has(item.id) || normalizeName(item.fullName) === key));
-    const firstSavedStatus = earliest(groupLessons.flatMap(lesson => Object.entries(lesson.studentStatusByDate ?? {}).flatMap(([date, statuses]) =>
-      Array.from(student.rosterIds).some(id => Boolean(statuses[id])) ? [date] : [])));
+    const rosterIds = Array.from(student.rosterIds).sort();
+    const savedStatuses = groupLessons.flatMap(lesson => Object.entries(lesson.studentStatusByDate ?? {})
+      .flatMap(([date, statuses]) => rosterIds.flatMap(id => statuses[id] ? [{ date, status: statuses[id] }] : [])));
+    const firstSavedStatus = earliest(savedStatuses.map(({ date }) => date));
+    const firstAttendance = earliest(savedStatuses.filter(({ status }) => status.attended).map(({ date }) => date));
     const createdAt = timestampDate(canonical?.createdAt);
     const legacyJoinedAt = canonical?.groupIds?.length === 1
       ? earliest([firstSavedStatus, createdAt])
       : firstSavedStatus ?? createdAt;
-    const joinedAt = canonical?.groupJoinedAt?.[groupId]
+    const recordedJoinedAt = canonical?.groupJoinedAt?.[groupId]
       ?? earliest(student.joinedDates)
       ?? legacyJoinedAt;
-    const stableRosterId = Array.from(student.rosterIds).sort()[0] ?? student.id;
-    return { id: stableRosterId, fullName: student.fullName, ...(joinedAt ? { joinedAt } : {}) };
+    const joinedAt = earliest([recordedJoinedAt, firstAttendance]);
+    const stableRosterId = rosterIds[0] ?? student.id;
+    return { id: stableRosterId, fullName: student.fullName, rosterIds, ...(joinedAt ? { joinedAt } : {}) };
   }).sort((a, b) => a.fullName.localeCompare(b.fullName, 'ru'));
 }
 
@@ -437,11 +442,13 @@ export function calculateReportStats(lessons: Lesson[], groupId: string, student
   const stats: ParentReportStats = { scheduled: 0, attended: 0, homeworkAssigned: 0, homeworkDone: 0, countedFrom };
   groupLessons.forEach(lesson => {
     const rosterStudent = (lesson.studentRoster ?? []).find(item => item.id === student.id || normalizeName(item.fullName) === normalizeName(student.fullName));
-    if (!rosterStudent) return;
     expandLessonOccurrences(lesson).filter(item => item.occurrenceDate >= countedFrom && item.occurrenceDate <= end).forEach(item => {
-      stats.scheduled += 1;
       const statuses = lesson.studentStatusByDate?.[item.occurrenceDate];
-      const status = statuses?.[rosterStudent.id] ?? statuses?.[student.id];
+      const historicalId = statuses && student.rosterIds?.find(id => statuses[id]);
+      const status = (rosterStudent && statuses?.[rosterStudent.id]) ?? statuses?.[student.id]
+        ?? (historicalId ? statuses?.[historicalId] : undefined);
+      if (!rosterStudent && !status) return;
+      stats.scheduled += 1;
       if (status?.attended) stats.attended += 1;
       if (status?.homeworkAssigned) {
         stats.homeworkAssigned += 1;

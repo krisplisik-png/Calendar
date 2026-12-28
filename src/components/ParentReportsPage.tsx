@@ -63,7 +63,7 @@ export function ParentReportsPage({ profile, currentUserId, groups, lessons, stu
         ?? reports.find(item => item.periodId === period.id && item.groupId === group.id && normalizeName(item.studentName) === normalizeName(student.fullName));
       const canonicalStudent = students.find(item => item.active !== false && item.groupIds.includes(group.id) && normalizeName(item.fullName) === normalizeName(student.fullName))
         ?? students.find(item => item.active !== false && normalizeName(item.fullName) === normalizeName(student.fullName));
-      const stats = calculateReportStats(lessons, group.id, student, period);
+      const stats = calculateReportStats(lessons, group.id, { ...student, joinedAt: existing?.startDateOverride ?? student.joinedAt }, period);
       const base: ParentReport = existing ? {
         ...existing, id, groupId: group.id, groupName: group.name, studentId: student.id, studentName: student.fullName,
         teacherId: group.teacherId ?? existing.teacherId, templateId: reportTemplate.id,
@@ -113,6 +113,13 @@ export function ParentReportsPage({ profile, currentUserId, groups, lessons, stu
     });
   }
 
+  function updateStartDate(report: ParentReport, date: string) {
+    const student = reportStudents.find(item => item.id === report.studentId);
+    if (!canManage || !student) return;
+    const stats = calculateReportStats(lessons, report.groupId, { ...student, joinedAt: date || student.joinedAt }, period);
+    updateReport(report.id, { startDateOverride: date || null, stats });
+  }
+
   async function saveReports(items = draftList.filter(report => dirtyIds.has(report.id))) {
     if (!items.length) { setNotice('Все изменения уже сохранены.'); return; }
     setBusy(true); setNotice(''); setOperationError('');
@@ -152,7 +159,9 @@ export function ParentReportsPage({ profile, currentUserId, groups, lessons, stu
       await onPublish(updated, teacher?.name || teacher?.email || '');
       setDrafts(current => ({ ...current, [report.id]: updated }));
       setDirtyIds(current => { const next = new Set(current); next.delete(report.id); return next; });
-      setNotice(`Отчёт для ${report.studentName} опубликован родителю.`);
+      setNotice(report.status === 'published'
+        ? `Отчёт для ${report.studentName} обновлён на родительской странице.`
+        : `Отчёт для ${report.studentName} опубликован родителю.`);
     } catch (error) { const message = humanizeFirebaseError(error); setOperationError(message); onError(message); }
     finally { setBusy(false); }
   }
@@ -235,6 +244,13 @@ export function ParentReportsPage({ profile, currentUserId, groups, lessons, stu
       {selected && <section className="report-editor">
         <header><div><p className="eyebrow">ОТЧЁТ РЕБЁНКА</p><h2>{selected.studentName}</h2><span>{selected.groupName} · {period.label}</span></div><span className={`report-status ${selected.status}`}>{statusLabels[selected.status]}</span></header>
         <div className="report-stat-grid"><article><span>Посещения</span><strong>{selected.stats.attended} из {selected.stats.scheduled}</strong><small>Считаем с {reportDate(selected.stats.countedFrom)}</small></article><article><span>Домашние работы</span><strong>{selected.stats.homeworkDone} из {selected.stats.homeworkAssigned}</strong><small>Только после начала обучения</small></article><article><span>Посещаемость</span><strong>{selected.stats.scheduled ? Math.round(selected.stats.attended / selected.stats.scheduled * 100) : 0}%</strong><small>Без уроков до добавления в группу</small></article></div>
+        {canManage && <label>Дата начала занятий для этого отчёта
+          <input type="date" value={selected.startDateOverride ?? ''} max={period.end} disabled={busy}
+            onChange={event => {
+              if (event.currentTarget.validity.valid) updateStartDate(selected, event.currentTarget.value);
+            }} />
+          <small>Пустое поле — дата определяется по журналу. После изменения пересчитываются посещения и домашние работы.</small>
+        </label>}
         <label>Комментарий преподавателя (необязательно)<textarea value={selected.teacherComment} onChange={event => updateReport(selected.id, { teacherComment: event.target.value })} placeholder="Главные успехи или важное наблюдение" disabled={!selectedEditable} /></label>
         <div className="report-admin-fields">
           <div><h3>Контрольная работа</h3><span>{canManage ? 'Заполняет администратор' : 'После проверки администратором'}</span></div>
@@ -251,7 +267,14 @@ export function ParentReportsPage({ profile, currentUserId, groups, lessons, stu
           ? 'Перед публикацией заполните оценки по темам и общим пунктам и поставьте отметку в каждой строке таблицы навыков.'
           : `Преподавателю нужно заполнить все оценки по разделам (${questions.length}) перед публикацией.`}</div>}
         {!selectedControlValid && <div className="report-warning">Проверьте баллы контрольной: результат не может превышать максимальный балл.</div>}
-        {!readOnly && <footer>{selectedEditable && <button className="ghost-button" onClick={() => saveReports([selected])} disabled={busy}><Save size={16} />Сохранить</button>}{!canManage && selected.status !== 'published' && <button className="primary-button" onClick={() => markReady(selected)} disabled={busy || !selectedComplete}><CheckCircle2 size={16} />Передать на проверку</button>}{canManage && selected.status !== 'published' && <button className="primary-button" onClick={() => publish(selected)} disabled={busy || !selectedComplete || !selectedControlValid}><Send size={16} />Опубликовать родителю</button>}{canManage && selected.status === 'published' && <button className="ghost-button" onClick={() => unpublish(selected)} disabled={busy}><Undo2 size={16} />Отменить публикацию</button>}</footer>}
+        {!readOnly && <footer>
+          {selectedEditable && <button className="ghost-button" onClick={() => saveReports([selected])} disabled={busy}><Save size={16} />Сохранить</button>}
+          {!canManage && selected.status !== 'published' && <button className="primary-button" onClick={() => markReady(selected)} disabled={busy || !selectedComplete}><CheckCircle2 size={16} />Передать на проверку</button>}
+          {canManage && <button className="primary-button" onClick={() => publish(selected)} disabled={busy || !selectedComplete || !selectedControlValid}>
+            <Send size={16} />{selected.status === 'published' ? 'Обновить у родителя' : 'Опубликовать родителю'}
+          </button>}
+          {canManage && selected.status === 'published' && <button className="ghost-button" onClick={() => unpublish(selected)} disabled={busy}><Undo2 size={16} />Отменить публикацию</button>}
+        </footer>}
       </section>}
     </>}
     {notice && <div className="success-note reports-notice">{notice}</div>}

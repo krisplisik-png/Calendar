@@ -269,6 +269,7 @@ export async function saveParentReport(report: ParentReport) {
     || saved.studentId !== report.studentId
     || saved.teacherId !== report.teacherId
     || saved.status !== report.status
+    || (saved.startDateOverride ?? null) !== (report.startDateOverride ?? null)
     || !answersMatch
     || !skillsMatch) {
     throw new Error('Firebase не подтвердил сохранение оценок отчёта. Не закрывайте страницу и попробуйте сохранить ещё раз.');

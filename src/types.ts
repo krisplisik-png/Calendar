@@ -154,6 +154,7 @@ export interface ParentReport {
   studentName: string;
   teacherId: string;
   templateId?: ReportTemplateId;
+  startDateOverride?: string | null;
   answers: Partial<Record<ReportQuestionKey, ReportRating>>;
   skillAssessments?: ReportSkillAssessments;
   teacherComment: string;
